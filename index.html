@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>材料价格库 · 智能录入与分享</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="材料价格">
+<meta name="theme-color" content="#2f6df0">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#ffffff; --line:#e8eaee; --ink:#1f2733;
+    --muted:#7a8699; --brand:#2f6df0; --brand-soft:#eaf1ff;
+    --warn:#f0a020; --warn-soft:#fff4e0; --green:#1fae6b; --danger:#e5484d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
+  .app{display:flex;height:100vh;overflow:hidden}
+
+  /* 侧边栏 */
+  .sidebar{width:232px;flex:0 0 232px;background:var(--panel);border-right:1px solid var(--line);
+    display:flex;flex-direction:column;overflow:hidden}
+  .brand{padding:16px 16px 10px;font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
+  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--brand)}
+  .side-scroll{overflow-y:auto;flex:1;padding:6px 10px 16px}
+  .side-group{margin-top:14px}
+  .side-title{font-size:12px;color:var(--muted);padding:4px 8px;letter-spacing:.5px}
+  .nav{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;cursor:pointer;
+    color:var(--ink);user-select:none}
+  .nav:hover{background:#f1f3f7}
+  .nav.active{background:var(--brand-soft);color:var(--brand);font-weight:600}
+  .nav .ic{width:18px;text-align:center;opacity:.8}
+  .nav .ct{margin-left:auto;font-size:12px;background:#eef1f6;color:var(--muted);
+    border-radius:20px;padding:1px 8px;min-width:20px;text-align:center}
+  .nav.active .ct{background:#dbe7ff;color:var(--brand)}
+  .nav.pending .ct{background:var(--warn-soft);color:var(--warn)}
+
+  /* 主区 */
+  .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  .topbar{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel);
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .topbar h1{font-size:17px;margin:0;font-weight:700}
+  .stats{display:flex;gap:14px;margin-left:auto;color:var(--muted);font-size:12px}
+  .stats b{color:var(--ink);font-size:15px;margin-right:3px}
+  .toolbar{padding:12px 20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--panel);
+    border-bottom:1px solid var(--line)}
+  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:9px;
+    cursor:pointer;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{border-color:#c9d2e0}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+  .btn.primary:hover{background:#2459d6}
+  .btn.ghost{background:transparent}
+  .btn.warn{color:var(--warn);border-color:#f3d9a6}
+  .btn.sm{padding:5px 10px;font-size:12px}
+  .search{flex:1;min-width:160px;max-width:320px;padding:8px 12px;border:1px solid var(--line);
+    border-radius:9px;font-size:13px;outline:none}
+  .search:focus{border-color:var(--brand)}
+  .content{flex:1;overflow:auto;padding:8px 20px 20px}
+  table{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  thead th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:11px 12px;
+    background:#fafbfc;border-bottom:1px solid var(--line);position:sticky;top:0}
+  tbody td{padding:9px 12px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#fafcff}
+  .cell-edit{border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;
+    width:100%;font-size:13px;font-family:inherit;color:var(--ink)}
+  .cell-edit:focus{outline:none;border-color:var(--brand);background:#fff}
+  .sel{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:#fff}
+  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;background:#eef1f6;color:var(--muted)}
+  .tag.pending{background:var(--warn-soft);color:var(--warn)}
+  .price{font-variant-numeric:tabular-nums;font-weight:600}
+  .row-del{color:var(--danger);cursor:pointer;border:none;background:none;font-size:13px}
+  .empty{padding:50px 20px;text-align:center;color:var(--muted)}
+
+  /* 计算条 */
+  .calcbar{position:sticky;bottom:0;border-top:1px solid var(--line);background:#fff;
+    padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;box-shadow:0 -4px 14px rgba(0,0,0,.04)}
+  .calcbar .total{font-size:20px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
+  .calcbar .lbl{color:var(--muted);font-size:12px}
+  .chk{width:16px;height:16px;cursor:pointer}
+  .selall{margin-right:4px}
+
+  /* 弹窗 */
+  .mask{position:fixed;inset:0;background:rgba(15,23,35,.45);display:none;align-items:center;
+    justify-content:center;z-index:50;padding:20px}
+  .mask.show{display:flex}
+  .modal{background:#fff;border-radius:16px;width:min(720px,100%);max-height:90vh;overflow:auto;
+    padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  .modal h3{margin:0 0 14px;font-size:16px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  .field input,.field textarea,.field select{width:100%;padding:9px 11px;border:1px solid var(--line);
+    border-radius:9px;font-size:13px;font-family:inherit;outline:none}
+  .field input:focus,.field textarea:focus{border-color:var(--brand)}
+  .field textarea{min-height:150px;resize:vertical}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
+  .imgprev{max-width:100%;max-height:200px;border:1px solid var(--line);border-radius:10px;margin:10px 0;display:none}
+  .ocr-progress{font-size:12px;color:var(--muted);margin:6px 0}
+  .sharelink{display:flex;gap:8px;align-items:center;margin-top:10px}
+  .sharelink input{flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;font-size:13px}
+  .banner{background:var(--brand-soft);color:var(--brand);padding:9px 14px;border-radius:10px;
+    font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+  .bulkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;
+    background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .bulkbar.hide{display:none}
+  .hint{font-size:12px;color:var(--muted)}
+  @media (max-width:720px){
+    .sidebar{position:fixed;z-index:40;height:100%;transform:translateX(-100%);transition:.2s}
+    .sidebar.open{transform:translateX(0)}
+    .menubtn{display:inline-flex!important}
+    .row2{grid-template-columns:1fr}
+    .stats{display:none}
+  }
+  .menubtn{display:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 侧边栏 -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand"><span class="dot"></span>材料价格库</div>
+    <div class="side-scroll" id="nav"></div>
+  </aside>
+
+  <!-- 主区 -->
+  <main class="main">
+    <div class="topbar">
+      <button class="btn ghost sm menubtn" id="menuBtn">☰</button>
+      <h1 id="pageTitle">我的材料</h1>
+      <div id="shareBanner"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+
+    <div class="toolbar" id="toolbar">
+      <button class="btn primary" id="addBtn">＋ 新增材料</button>
+      <button class="btn" id="importBtn">📷 上传图片识别</button>
+      <input class="search" id="search" placeholder="搜索材料 / 供应商…">
+      <button class="btn ghost" id="cloudBtn">☁️ 云同步</button>
+      <button class="btn ghost" id="shareBtn" style="margin-left:auto">🔗 生成分享链接</button>
+    </div>
+
+    <div class="content">
+      <div class="bulkbar hide" id="bulkbar">
+        <span class="hint" id="bulkInfo">已选 0 项</span>
+        <select class="sel" id="bulkCat" style="width:auto;max-width:180px"></select>
+        <button class="btn sm primary" id="bulkMove">移动到分类</button>
+        <button class="btn sm warn" id="bulkDel">删除选中</button>
+        <button class="btn sm ghost" id="bulkClear">取消选择</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:34px"><input type="checkbox" class="chk selall" id="selAll"></th>
+            <th>材料名称</th>
+            <th style="width:140px">分类</th>
+            <th style="width:120px">供应商</th>
+            <th style="width:110px">单价</th>
+            <th style="width:70px">数量</th>
+            <th style="width:70px">单位</th>
+            <th style="width:110px">小计</th>
+            <th style="width:60px" id="opHead">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <div class="empty" id="empty" style="display:none">这里还没有材料。点「📷 上传图片识别」或「＋ 新增材料」开始吧。</div>
+    </div>
+
+    <div class="calcbar">
+      <span class="lbl">勾选合计</span>
+      <span class="total" id="total">¥0.00</span>
+      <span class="lbl" id="calcInfo">（勾选材料自动加总，可按分类筛选后求和）</span>
+    </div>
+  </main>
+</div>
+
+<!-- 新增/编辑弹窗 -->
+<div class="mask" id="addModal">
+  <div class="modal">
+    <h3>新增材料</h3>
+    <div class="row2">
+      <div class="field"><label>材料名称</label><input id="f_name" placeholder="如：925银珠 4mm"></div>
+      <div class="field"><label>单价（¥）</label><input id="f_price" type="number" step="0.01" placeholder="0.00"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>分类</label><select id="f_cat"></select></div>
+      <div class="field"><label>供应商</label><input id="f_sup" placeholder="如：义乌老李"></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>数量</label><input id="f_qty" type="number" step="1" value="1"></div>
+      <div class="field"><label>单位</label><input id="f_unit" placeholder="克/个/包/米…"></div>
+    </div>
+    <div class="field"><label>备注</label><input id="f_note" placeholder="可选"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="addCancel">取消</button>
+      <button class="btn primary" id="addSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 上传识别弹窗 -->
+<div class="mask" id="importModal">
+  <div class="modal">
+    <h3>上传图片 / 粘贴文字，智能识别</h3>
+    <div class="field">
+      <label>1）上传供应商截图或拍照（可多选）</label>
+      <input type="file" id="imgInput" accept="image/*" multiple>
+    </div>
+    <img class="imgprev" id="imgPrev">
+    <div class="ocr-progress" id="ocrProgress"></div>
+    <div class="field">
+      <label>2）识别结果 / 或直接粘贴文字（每行一条，含名称与价格）</label>
+      <textarea id="ocrText" placeholder="例：&#10;925银珠 0.35元/颗 老李&#10;弹力线 12元/卷 小王&#10;耳钩 0.08 老李"></textarea>
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="allPending" checked>
+      <label style="margin:0">先全部放入「待分类」，之后再归类（推荐）</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="runOcr">识别图片文字</button>
+      <button class="btn ghost" id="importCancel">取消</button>
+      <button class="btn primary" id="importSave">导入到材料库</button>
+    </div>
+  </div>
+</div>
+
+<!-- 分享弹窗 -->
+<div class="mask" id="shareModal">
+  <div class="modal">
+    <h3>分享链接</h3>
+    <p class="hint">对方打开链接即可查看材料价格，并能勾选加总计算。你之后修改并「更新分享」即可同步。</p>
+    <div class="sharelink">
+      <input id="shareUrl" readonly>
+      <button class="btn primary sm" id="copyLink">复制</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="shareClose">关闭</button>
+      <button class="btn primary" id="shareUpdate">更新分享</button>
+    </div>
+  </div>
+</div>
+
+<!-- 云同步弹窗 -->
+<div class="mask" id="cloudModal">
+  <div class="modal">
+    <h3>☁️ 云端同步（跨设备）</h3>
+    <p class="hint">用一个「库ID」把你的材料库存到服务器。在任意设备输入同一个库ID，即可载入同一份数据。换电脑 / 清缓存也不丢。</p>
+    <div class="sharelink"><input id="cloudIdView" readonly><button class="btn sm primary" id="copyCloudId">复制库ID</button></div>
+    <div class="field" id="bindRow">
+      <label>绑定已有库ID（在另一台设备创建后会得到）</label>
+      <div class="sharelink"><input id="bindInput" placeholder="粘贴库ID"><button class="btn sm primary" id="bindBtn">绑定并载入</button></div>
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:8px">
+      <input type="checkbox" id="autoSync" checked><label style="margin:0">自动同步（每次改动自动存云端）</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="cloudClose">关闭</button>
+      <button class="btn ghost" id="cloudLoad">从云端载入</button>
+      <button class="btn primary" id="cloudSave">保存到云端</button>
+      <button class="btn primary" id="cloudCreate">创建云端库</button>
+    </div>
+    <p class="hint" id="cloudMsg"></p>
+  </div>
+</div>
+
+<script>
+/* ============ 状态 ============ */
+const LS_MAT = "mpa_materials_v1";
+const LS_CAT = "mpa_categories_v1";
+const DEFAULT_CATS = ["金属/五金","珠子/宝石","链条/线材","配件/扣","包装","工具","其他","待分类"];
+const CAT_KEYWORDS = {
+  "金属/五金":["银","铜","铁","钢","合金","镀","锌","金","铝","钛","五金"],
+  "珠子/宝石":["珠","玉","水晶","琉璃","玛瑙","钻","石","珍珠","翡","珊","宝"],
+  "链条/线材":["链","绳","线","皮筋","弹力","丝","带"],
+  "配件/扣":["扣","环","耳","针","夹","托","吊","圈","钩","牌","配件"],
+  "包装":["盒","袋","包装","标签","贴","纸","opp"],
+  "工具":["钳","剪","胶","尺","刀","灯"]
+};
+let materials = load(LS_MAT, []);
+let categories = load(LS_CAT, DEFAULT_CATS);
+let mode = "owner";          // owner | shared
+let shareId = null;
+let shareData = null;
+let filter = {type:"all", value:""};
+let selected = new Set();
+let searchKw = "";
+const uid = () => Math.random().toString(36).slice(2,9)+Date.now().toString(36);
+
+function load(k, d){ try{return JSON.parse(localStorage.getItem(k)) ?? d;}catch(e){return d;} }
+function save(){
+  if(mode==="owner"){ localStorage.setItem(LS_MAT, JSON.stringify(materials));
+    localStorage.setItem(LS_CAT, JSON.stringify(categories)); }
+  autoCloudSave();
+}
+function allSuppliers(){ return [...new Set(materials.map(m=>m.supplier).filter(Boolean))]; }
+function autoCategorize(text){
+  for(const [cat,kws] of Object.entries(CAT_KEYWORDS)){
+    if(kws.some(k=>text.includes(k))) return cat;
+  }
+  return null;
+}
+
+/* ============ 分享模式检测 ============ */
+(function detectShare(){
+  const path = location.pathname;
+  const m = path.match(/^\/share\/([\w-]+)/);
+  if(m){ shareId = m[1]; mode="shared"; }
+  const q = new URLSearchParams(location.search).get("share");
+  if(q && !shareId){ shareId=q; mode="shared"; }
+})();
+
+/* ============ 渲染 ============ */
+function suppliersOf(){ return allSuppliers(); }
+function counts(){
+  const byCat={}, bySup={};
+  let pending=0;
+  for(const m of materials){
+    byCat[m.category]=(byCat[m.category]||0)+1;
+    if(m.category==="待分类") pending++;
+    if(m.supplier) bySup[m.supplier]=(bySup[m.supplier]||0)+1;
+  }
+  return {byCat,bySup,pending,total:materials.length};
+}
+
+function renderNav(){
+  const c = counts();
+  let html = "";
+  html += navItem("all","📦","全部材料",c.total);
+  html += navItem("pending","🟡","待分类",c.pending,true);
+  html += `<div class="side-title">分类</div>`;
+  const cats = categories.filter(x=>x!=="待分类");
+  for(const cat of cats) html += navItem("cat",catIcon(cat),cat,c.byCat[cat]||0);
+  if(c.bySup && Object.keys(c.bySup).length){
+    html += `<div class="side-title">供应商</div>`;
+    for(const s of Object.keys(c.bySup).sort()) html += navItem("sup","🏷️",s,c.bySup[s]);
+  }
+  document.getElementById("nav").innerHTML = html;
+  document.querySelectorAll("#nav .nav").forEach(el=>{
+    el.onclick=()=>{ filter={type:el.dataset.type, value:el.dataset.value}; selected.clear(); renderAll();
+      closeSidebar(); };
+  });
+}
+function navItem(type,ic,label,ct,pending){
+  const active = (filter.type===type && filter.value===(type==="cat"?label:"")) ? "active":"";
+  const pen = pending?"pending":"";
+  return `<div class="nav ${active} ${pen}" data-type="${type}" data-value="${type==="cat"?esc(label):""}">
+    <span class="ic">${ic}</span><span>${esc(label)}</span><span class="ct">${ct}</span></div>`;
+}
+function catIcon(c){ if(c.includes("珠")||c.includes("宝"))return "💎"; if(c.includes("链")||c.includes("线"))return "🧵";
+  if(c.includes("包"))return "📦"; if(c.includes("工"))return "🛠️"; if(c.includes("金")||c.includes("五"))return "🔩"; return "📂"; }
+
+function renderStats(){
+  const c = counts();
+  document.getElementById("stats").innerHTML =
+    `<span><b>${c.total}</b>条材料</span><span><b>${c.pending}</b>待分类</span><span><b>${categories.length-1}</b>个分类</span>`;
+}
+
+function filtered(){
+  let list = materials.slice();
+  if(filter.type==="cat") list = list.filter(m=>m.category===filter.value);
+  else if(filter.type==="pending") list = list.filter(m=>m.category==="待分类");
+  else if(filter.type==="sup") list = list.filter(m=>m.supplier===filter.value);
+  if(searchKw){ const k=searchKw.toLowerCase();
+    list = list.filter(m=>(m.name+" "+(m.supplier||"")).toLowerCase().includes(k)); }
+  return list;
+}
+
+function renderTable(){
+  const list = filtered();
+  const tb = document.getElementById("tbody");
+  const owner = mode==="owner";
+  document.getElementById("opHead").style.display = owner?"":"none";
+  if(!list.length){ tb.innerHTML=""; document.getElementById("empty").style.display="block"; return; }
+  document.getElementById("empty").style.display="none";
+  tb.innerHTML = list.map(m=>{
+    const sub = (parseFloat(m.price)||0)*(parseFloat(m.qty)||1);
+    const checked = selected.has(m.id)?"checked":"";
+    const catTag = m.category==="待分类"?`<span class="tag pending">待分类</span>`:esc(m.category);
+    const op = owner?`<button class="row-del" data-del="${m.id}">删除</button>`:"";
+    return `<tr data-id="${m.id}">
+      <td><input type="checkbox" class="chk rowchk" data-id="${m.id}" ${checked}></td>
+      <td>${owner?`<input class="cell-edit" data-f="name" data-id="${m.id}" value="${esc(m.name)}">`:esc(m.name)}</td>
+      <td>${owner?`<select class="sel" data-f="category" data-id="${m.id}">${catOptions(m.category)}</select>`:catTag}</td>
+      <td>${owner?`<input class="cell-edit" data-f="supplier" data-id="${m.id}" value="${esc(m.supplier||"")}">`:esc(m.supplier||"—")}</td>
+      <td><span class="price">¥${fmt(m.price)}</span></td>
+      <td>${owner?`<input class="cell-edit" data-f="qty" data-id="${m.id}" value="${esc(m.qty??1)}" style="max-width:56px">`:(m.qty??1)}</td>
+      <td>${owner?`<input class="cell-edit" data-f="unit" data-id="${m.id}" value="${esc(m.unit||"")}" style="max-width:60px">`:esc(m.unit||"—")}</td>
+      <td><span class="price">¥${fmt(sub)}</span></td>
+      <td>${op}</td>
+    </tr>`;
+  }).join("");
+
+  // 事件绑定
+  tb.querySelectorAll("[data-f]").forEach(el=>{
+    const ev = (el.tagName==="SELECT")?"change":"input";
+    el.addEventListener(ev, e=>{
+      const id=e.target.dataset.id, f=e.target.dataset.f, v=e.target.value;
+      const m = materials.find(x=>x.id===id); if(!m) return;
+      m[f] = (f==="price"||f==="qty")? (parseFloat(v)||0) : v;
+      save(); renderStats(); renderNav(); updateTotal();
+    });
+  });
+  tb.querySelectorAll("[data-del]").forEach(el=>{
+    el.onclick=()=>{ materials = materials.filter(x=>x.id!==el.dataset.del); selected.delete(el.dataset.del);
+      save(); renderAll(); };
+  });
+  tb.querySelectorAll(".rowchk").forEach(el=>{
+    el.onchange=e=>{ if(e.target.checked) selected.add(el.dataset.id); else selected.delete(el.dataset.id);
+      syncBulk(); updateTotal(); };
+  });
+}
+function catOptions(cur){
+  return categories.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
+}
+
+function renderAll(){ renderNav(); renderStats(); renderTable(); syncBulk(); updateTotal(); }
+
+/* ============ 计算器 ============ */
+function updateTotal(){
+  let sum=0,n=0;
+  filtered().forEach(m=>{ if(selected.has(m.id)){ sum+=(parseFloat(m.price)||0)*(parseFloat(m.qty)||1); n++; } });
+  document.getElementById("total").textContent = "¥"+fmt(sum);
+  document.getElementById("calcInfo").textContent = n?`（已勾选 ${n} 项）`:"（勾选材料自动加总，可按分类筛选后求和）";
+}
+function syncBulk(){
+  const bar=document.getElementById("bulkbar");
+  const owner = mode==="owner";
+  if(!owner || selected.size===0){ bar.classList.add("hide"); return; }
+  bar.classList.remove("hide");
+  document.getElementById("bulkInfo").textContent = `已选 ${selected.size} 项`;
+  document.getElementById("bulkCat").innerHTML = categories.filter(c=>c!=="待分类").map(c=>`<option>${esc(c)}</option>`).join("");
+}
+
+/* ============ 导入/识别 ============ */
+function parseMaterialText(text, allPending){
+  const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const out=[];
+  for(const line of lines){
+    if(/^[\d.,\s¥￥元块]+$/.test(line)) continue; // 纯数字行跳过
+    // 价格：取行内最后一个数字（带/不带小数）
+    const nums = [...line.matchAll(/(?:¥|￥|RMB|rmb)?\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.\d+)?/g)]
+      .map(x=>parseFloat(x[1].replace(/,/g,""))).filter(n=>!isNaN(n));
+    let price = nums.length? nums[nums.length-1] : 0;
+    let name = line.replace(/[¥￥RMBrmb\s]*\d{1,3}(?:,\d{3})*(?:\.\d+)?/g,"")
+                   .replace(/[¥￥RMBrmb元块]/gi,"").trim();
+    let unit=""; const um=name.match(/(?:克|g|个|件|包|米|m|对|串|把|卷|根|粒|只|支|张|套|片|斤|kg)\s*$/i);
+    if(um){ unit=um[0].trim(); name=name.replace(um[0],"").trim(); }
+    let supplier=""; for(const s of allSuppliers()){ if(line.includes(s)){supplier=s;break;} }
+    let category;
+    if(allPending) category="待分类";
+    else { const auto=autoCategorize(name||line); category = auto||"待分类"; }
+    out.push({id:uid(), name:name||"(未命名)", category, supplier,
+      price:price||0, unit, qty:1, note:"", createdAt:Date.now()});
+  }
+  return out;
+}
+
+/* ============ 分享 ============ */
+async function publish(isUpdate){
+  const payload = {materials, categories, sharedAt:new Date().toISOString()};
+  const body = JSON.stringify(payload);
+  let url = "/api/share", method="POST";
+  if(isUpdate && shareId){ url="/api/share/"+shareId; method="PUT"; }
+  const res = await fetch(url,{method,headers:{"Content-Type":"application/json"},body});
+  if(!res.ok) throw new Error("网络错误");
+  const data = await res.json();
+  if(!isUpdate) shareId = data.id;
+  const link = location.origin + "/share/" + shareId;
+  document.getElementById("shareUrl").value = link;
+  return link;
+}
+
+/* ============ 事件绑定 ============ */
+document.getElementById("addBtn").onclick=()=>openAdd();
+document.getElementById("addCancel").onclick=()=>hide("addModal");
+document.getElementById("addSave").onclick=()=>{
+  const name=document.getElementById("f_name").value.trim();
+  if(!name){ alert("请填写材料名称"); return; }
+  materials.unshift({id:uid(), name, category:document.getElementById("f_cat").value,
+    supplier:document.getElementById("f_sup").value.trim(),
+    price:parseFloat(document.getElementById("f_price").value)||0,
+    qty:parseInt(document.getElementById("f_qty").value)||1,
+    unit:document.getElementById("f_unit").value.trim(), note:document.getElementById("f_note").value, createdAt:Date.now()});
+  save(); close("addModal"); renderAll();
+};
+document.getElementById("importBtn").onclick=()=>{ fillCatSelect("f_cat"); show("importModal"); };
+document.getElementById("importCancel").onclick=()=>hide("importModal");
+document.getElementById("imgInput").onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const r=new FileReader(); r.onload=ev=>{ document.getElementById("imgPrev").src=ev.target.result;
+    document.getElementById("imgPrev").style.display="block"; }; r.readAsDataURL(f);
+};
+document.getElementById("runOcr").onclick=runOCR;
+document.getElementById("importSave").onclick=()=>{
+  const text=document.getElementById("ocrText").value;
+  if(!text.trim()){ alert("请先识别或粘贴文字"); return; }
+  const allPending=document.getElementById("allPending").checked;
+  const arr=parseMaterialText(text, allPending);
+  if(!arr.length){ alert("没有解析到材料，请检查格式"); return; }
+  materials = arr.concat(materials);
+  save(); close("importModal"); renderAll();
+  alert(`已导入 ${arr.length} 条，其中待分类可在左侧「待分类」里批量归类。`);
+};
+document.getElementById("shareBtn").onclick=async()=>{
+  if(mode!=="owner") return;
+  show("shareModal");
+  try{
+    if(!shareId){ await publish(false); document.getElementById("shareUpdate").textContent="更新分享"; }
+    else { document.getElementById("shareUrl").value=location.origin+"/share/"+shareId; }
+  }catch(e){ alert("生成失败："+e.message); }
+};
+document.getElementById("shareUpdate").onclick=async()=>{ try{ await publish(true);
+  alert("已更新分享链接，对方刷新即可看到最新内容。"); }catch(e){ alert("更新失败："+e.message); } };
+document.getElementById("copyLink").onclick=()=>{ const i=document.getElementById("shareUrl");
+  i.select(); document.execCommand("copy"); alert("链接已复制"); };
+document.getElementById("shareClose").onclick=()=>hide("shareModal");
+document.getElementById("search").oninput=e=>{ searchKw=e.target.value; renderTable(); updateTotal(); };
+document.getElementById("selAll").onchange=e=>{ const list=filtered();
+  if(e.target.checked) list.forEach(m=>selected.add(m.id)); else list.forEach(m=>selected.delete(m.id));
+  renderTable(); syncBulk(); updateTotal(); };
+document.getElementById("bulkMove").onclick=()=>{ const cat=document.getElementById("bulkCat").value;
+  selected.forEach(id=>{ const m=materials.find(x=>x.id===id); if(m) m.category=cat; });
+  save(); selected.clear(); renderAll(); };
+document.getElementById("bulkDel").onclick=()=>{ materials=materials.filter(m=>!selected.has(m.id));
+  selected.clear(); save(); renderAll(); };
+document.getElementById("bulkClear").onclick=()=>{ selected.clear(); renderAll(); };
+document.getElementById("menuBtn").onclick=()=>document.getElementById("sidebar").classList.toggle("open");
+
+function openAdd(){ fillCatSelect("f_cat"); show("addModal"); }
+function fillCatSelect(id){ document.getElementById(id).innerHTML=
+  categories.map(c=>`<option ${c==="待分类"?"selected":""}>${esc(c)}</option>`).join(""); }
+function show(id){ document.getElementById(id).classList.add("show"); }
+function hide(id){ document.getElementById(id).classList.remove("show"); }
+function close(id){ hide(id); }
+function closeSidebar(){ document.getElementById("sidebar").classList.remove("open"); }
+
+async function runOCR(){
+  const files=[...document.getElementById("imgInput").files];
+  if(!files.length){ alert("请先选择图片"); return; }
+  const prog=document.getElementById("ocrProgress");
+  let allText="";
+  for(let i=0;i<files.length;i++){
+    prog.textContent=`正在识别第 ${i+1}/${files.length} 张…（首次识别需下载模型，请稍候）`;
+    try{
+      const {data:{text}} = await Tesseract.recognize(files[i], "chi_sim+eng", {
+        logger: m=>{ if(m.status==="recognizing text") prog.textContent=`第${i+1}张进度 ${Math.round(m.progress*100)}%`; }
+      });
+      allText += text + "\n";
+    }catch(err){ prog.textContent="识别出错："+err.message; }
+  }
+  prog.textContent="识别完成，请检查并修正下方文字。";
+  const ta=document.getElementById("ocrText");
+  ta.value = (ta.value?ta.value+"\n":"") + allText.trim();
+}
+
+/* ============ 云端同步 ============ */
+const LIB_KEY="mpa_lib_id_v1";
+let libId=localStorage.getItem(LIB_KEY)||"";
+let cloudTimer=null;
+function cloudMsg(t){ const e=document.getElementById("cloudMsg"); if(e) e.textContent=t||""; }
+function refreshCloudUI(){
+  const v=document.getElementById("cloudIdView"); if(!v) return;
+  if(libId){ v.value=libId; document.getElementById("cloudCreate").style.display="none";
+    document.getElementById("bindRow").style.display="none"; }
+  else { v.value="（未绑定）"; document.getElementById("cloudCreate").style.display="inline-block";
+    document.getElementById("bindRow").style.display="block"; }
+}
+document.getElementById("cloudBtn").onclick=()=>{ if(mode!=="owner")return; refreshCloudUI(); show("cloudModal"); };
+document.getElementById("cloudClose").onclick=()=>hide("cloudModal");
+document.getElementById("copyCloudId").onclick=()=>{ const i=document.getElementById("cloudIdView"); i.select();
+  document.execCommand("copy"); cloudMsg("库ID已复制，发给同事或存到另一台设备"); };
+document.getElementById("cloudCreate").onclick=async()=>{
+  try{ const res=await fetch("/api/lib",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({materials,categories})}); const d=await res.json(); libId=d.id;
+    localStorage.setItem(LIB_KEY,libId); refreshCloudUI(); cloudMsg("已创建云端库，库ID："+libId); }
+  catch(e){ cloudMsg("创建失败："+e.message); }
+};
+document.getElementById("bindBtn").onclick=async()=>{
+  const id=document.getElementById("bindInput").value.trim();
+  if(!id){ cloudMsg("请输入库ID"); return; }
+  try{ const res=await fetch("/api/lib/"+encodeURIComponent(id)); if(!res.ok) throw 0;
+    const d=await res.json(); libId=id; localStorage.setItem(LIB_KEY,libId);
+    materials=d.materials||[]; categories=d.categories||DEFAULT_CATS; save(); refreshCloudUI(); renderAll();
+    cloudMsg("已绑定并载入对方数据"); }
+  catch(e){ cloudMsg("绑定失败：库ID不存在或网络错误"); }
+};
+document.getElementById("cloudSave").onclick=async()=>{
+  if(!libId){ cloudMsg("请先创建或绑定云端库"); return; }
+  try{ await fetch("/api/lib/"+encodeURIComponent(libId),{method:"PUT",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({materials,categories})}); cloudMsg("已保存到云端 ✓ "+new Date().toLocaleTimeString()); }
+  catch(e){ cloudMsg("保存失败："+e.message); }
+};
+document.getElementById("cloudLoad").onclick=async()=>{
+  if(!libId){ cloudMsg("请先创建或绑定云端库"); return; }
+  try{ const res=await fetch("/api/lib/"+encodeURIComponent(libId)); if(!res.ok) throw 0;
+    const d=await res.json(); materials=d.materials||[]; categories=d.categories||DEFAULT_CATS; save(); renderAll();
+    cloudMsg("已从云端载入 ✓"); }
+  catch(e){ cloudMsg("载入失败"); }
+};
+function autoCloudSave(){
+  if(!libId || (document.getElementById("autoSync") && !document.getElementById("autoSync").checked)) return;
+  clearTimeout(cloudTimer);
+  cloudTimer=setTimeout(()=>{ fetch("/api/lib/"+encodeURIComponent(libId),{method:"PUT",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({materials,categories})}).catch(()=>{}); }, 1000);
+}
+
+/* ============ 工具 ============ */
+function fmt(n){ return (parseFloat(n)||0).toFixed(2); }
+function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* ============ 启动 ============ */
+async function init(){
+  if(mode==="shared"){
+    document.getElementById("pageTitle").textContent="材料价格（分享查看）";
+    document.getElementById("shareBanner").innerHTML='<span class="banner">🔗 这是分享查看模式 · 可浏览与勾选加总</span>';
+    document.getElementById("addBtn").style.display="none";
+    document.getElementById("importBtn").style.display="none";
+    document.getElementById("shareBtn").style.display="none";
+    document.getElementById("cloudBtn").style.display="none";
+    document.getElementById("toolbar").querySelector(".search").style.display="inline-block";
+    try{
+      const res=await fetch("/api/share/"+shareId); if(!res.ok) throw 0;
+      shareData=await res.json();
+      materials=shareData.materials||[]; categories=shareData.categories||DEFAULT_CATS;
+    }catch(e){ document.getElementById("tbody").innerHTML='<tr><td colspan="9" class="empty">链接已失效或不存在。</td></tr>'; return; }
+  } else {
+    fillCatSelect("f_cat");
+  }
+  renderAll();
+}
+init();
+</script>
+<script>
+// 注册 Service Worker（PWA 可安装 + 离线壳）。仅 http(s) 下生效，本地 file:// 打开不影响功能。
+if (location.protocol.startsWith("http") && "serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  });
+}
+// 移动端点导航项后自动收起抽屉
+var _sb = document.getElementById("sidebar");
+document.getElementById("sidebar").addEventListener("click", function (e) {
+  if (e.target.closest(".nav")) _sb.classList.remove("open");
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: material-price-app
+    runtime: python
+    plan: free
+    branch: main
+    buildCommand: ""
+    startCommand: python server.py
+    envVars:
+      - key: PORT
+        value: "10000"
+    healthCheckPath: /
