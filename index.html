@@ -2,232 +2,376 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>材料价格库 · 智能录入与分享</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>材料价格库</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="材料价格">
-<meta name="theme-color" content="#2f6df0">
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<meta name="theme-color" content="#ff5a5f">
 <style>
-  :root{
-    --bg:#f6f7f9; --panel:#ffffff; --line:#e8eaee; --ink:#1f2733;
-    --muted:#7a8699; --brand:#2f6df0; --brand-soft:#eaf1ff;
-    --warn:#f0a020; --warn-soft:#fff4e0; --green:#1fae6b; --danger:#e5484d;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%}
-  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-    background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5}
-  .app{display:flex;height:100vh;overflow:hidden}
+:root{
+  --bg:#f5f6f8; --panel:#fff; --line:#eceef1; --ink:#1a1f2c;
+  --muted:#8b94a3; --muted-2:#b6bcc7; --brand:#ff5a5f; --brand-soft:#ffe7e8;
+  --brand-2:#2f6df0; --warn:#f5a623; --warn-soft:#fff5e6; --green:#16a34a;
+  --price:#ff3b30; --orange:#ff7a45; --yellow:#ffb800;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.04); --shadow:0 4px 14px rgba(0,0,0,.06);
+  --r:10px; --r-lg:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+input,button,select,textarea{font-family:inherit;font-size:14px;color:inherit}
+button{cursor:pointer}
 
-  /* 侧边栏 */
-  .sidebar{width:232px;flex:0 0 232px;background:var(--panel);border-right:1px solid var(--line);
-    display:flex;flex-direction:column;overflow:hidden}
-  .brand{padding:16px 16px 10px;font-weight:700;font-size:16px;display:flex;align-items:center;gap:8px}
-  .brand .dot{width:10px;height:10px;border-radius:50%;background:var(--brand)}
-  .side-scroll{overflow-y:auto;flex:1;padding:6px 10px 16px}
-  .side-group{margin-top:14px}
-  .side-title{font-size:12px;color:var(--muted);padding:4px 8px;letter-spacing:.5px}
-  .nav{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;cursor:pointer;
-    color:var(--ink);user-select:none}
-  .nav:hover{background:#f1f3f7}
-  .nav.active{background:var(--brand-soft);color:var(--brand);font-weight:600}
-  .nav .ic{width:18px;text-align:center;opacity:.8}
-  .nav .ct{margin-left:auto;font-size:12px;background:#eef1f6;color:var(--muted);
-    border-radius:20px;padding:1px 8px;min-width:20px;text-align:center}
-  .nav.active .ct{background:#dbe7ff;color:var(--brand)}
-  .nav.pending .ct{background:var(--warn-soft);color:var(--warn)}
+/* ============ 主布局 ============ */
+.app{display:flex;height:100vh;height:100dvh;overflow:hidden;background:var(--bg)}
 
-  /* 主区 */
-  .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
-  .topbar{padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel);
-    display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-  .topbar h1{font-size:17px;margin:0;font-weight:700}
-  .stats{display:flex;gap:14px;margin-left:auto;color:var(--muted);font-size:12px}
-  .stats b{color:var(--ink);font-size:15px;margin-right:3px}
-  .toolbar{padding:12px 20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--panel);
-    border-bottom:1px solid var(--line)}
-  .btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:9px;
-    cursor:pointer;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
-  .btn:hover{border-color:#c9d2e0}
-  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
-  .btn.primary:hover{background:#2459d6}
-  .btn.ghost{background:transparent}
-  .btn.warn{color:var(--warn);border-color:#f3d9a6}
-  .btn.sm{padding:5px 10px;font-size:12px}
-  .search{flex:1;min-width:160px;max-width:320px;padding:8px 12px;border:1px solid var(--line);
-    border-radius:9px;font-size:13px;outline:none}
-  .search:focus{border-color:var(--brand)}
-  .content{flex:1;overflow:auto;padding:8px 20px 20px}
-  table{width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);
-    border:1px solid var(--line);border-radius:12px;overflow:hidden}
-  thead th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:11px 12px;
-    background:#fafbfc;border-bottom:1px solid var(--line);position:sticky;top:0}
-  tbody td{padding:9px 12px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
-  tbody tr:last-child td{border-bottom:none}
-  tbody tr:hover{background:#fafcff}
-  .cell-edit{border:1px solid transparent;background:transparent;border-radius:6px;padding:4px 6px;
-    width:100%;font-size:13px;font-family:inherit;color:var(--ink)}
-  .cell-edit:focus{outline:none;border-color:var(--brand);background:#fff}
-  .sel{width:100%;padding:4px 6px;border:1px solid var(--line);border-radius:6px;font-size:13px;background:#fff}
-  .tag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;background:#eef1f6;color:var(--muted)}
-  .tag.pending{background:var(--warn-soft);color:var(--warn)}
-  .price{font-variant-numeric:tabular-nums;font-weight:600}
-  .row-del{color:var(--danger);cursor:pointer;border:none;background:none;font-size:13px}
-  .empty{padding:50px 20px;text-align:center;color:var(--muted)}
+/* 侧边栏 */
+.sidebar{width:230px;flex:0 0 230px;background:var(--panel);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;overflow:hidden}
+.brand{padding:16px 16px 12px;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;color:var(--ink)}
+.brand .dot{width:24px;height:24px;border-radius:6px;background:linear-gradient(135deg,#ff5a5f,#ff8a45);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700}
+.side-scroll{overflow-y:auto;flex:1;padding:4px 10px 16px}
+.side-group{margin-top:10px}
+.side-title{font-size:11px;color:var(--muted-2);padding:8px 8px 4px;letter-spacing:.5px;text-transform:uppercase}
+.nav{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:var(--r);cursor:pointer;
+  color:var(--ink);user-select:none;font-size:13.5px;transition:.12s}
+.nav:hover{background:#f1f3f7}
+.nav.active{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.nav .ic{width:20px;text-align:center;font-size:14px}
+.nav .ct{margin-left:auto;font-size:11px;background:#eef1f6;color:var(--muted);
+  border-radius:20px;padding:1px 8px;min-width:22px;text-align:center}
+.nav.active .ct{background:#ffd1d3;color:var(--brand)}
+.nav .ct.warn{background:var(--warn-soft);color:var(--warn)}
 
-  /* 计算条 */
-  .calcbar{position:sticky;bottom:0;border-top:1px solid var(--line);background:#fff;
-    padding:12px 20px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;box-shadow:0 -4px 14px rgba(0,0,0,.04)}
-  .calcbar .total{font-size:20px;font-weight:800;color:var(--brand);font-variant-numeric:tabular-nums}
-  .calcbar .lbl{color:var(--muted);font-size:12px}
-  .chk{width:16px;height:16px;cursor:pointer}
-  .selall{margin-right:4px}
+/* 主区 */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.topbar{padding:10px 14px;background:var(--panel);display:flex;align-items:center;gap:10px;
+  border-bottom:1px solid var(--line)}
+.topbar h1{font-size:16px;margin:0;font-weight:700}
+.searchbox{flex:1;min-width:120px;max-width:340px;position:relative}
+.searchbox input{width:100%;padding:8px 12px 8px 32px;border:1px solid var(--line);border-radius:18px;background:#f4f5f7;font-size:13px;outline:none}
+.searchbox input:focus{background:#fff;border-color:var(--brand)}
+.searchbox::before{content:"🔍";position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:12px;opacity:.5}
+.topbar .stats{margin-left:auto;color:var(--muted);font-size:12px;display:flex;gap:10px}
+.topbar .stats b{color:var(--ink);font-size:14px;margin-right:2px}
+.iconbtn{width:32px;height:32px;border:1px solid var(--line);background:#fff;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;color:var(--ink)}
+.iconbtn:hover{border-color:#c9d2e0;background:#fafbfc}
 
-  /* 弹窗 */
-  .mask{position:fixed;inset:0;background:rgba(15,23,35,.45);display:none;align-items:center;
-    justify-content:center;z-index:50;padding:20px}
-  .mask.show{display:flex}
-  .modal{background:#fff;border-radius:16px;width:min(720px,100%);max-height:90vh;overflow:auto;
-    padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
-  .modal h3{margin:0 0 14px;font-size:16px}
-  .field{margin-bottom:12px}
-  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
-  .field input,.field textarea,.field select{width:100%;padding:9px 11px;border:1px solid var(--line);
-    border-radius:9px;font-size:13px;font-family:inherit;outline:none}
-  .field input:focus,.field textarea:focus{border-color:var(--brand)}
-  .field textarea{min-height:150px;resize:vertical}
-  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:8px}
-  .imgprev{max-width:100%;max-height:200px;border:1px solid var(--line);border-radius:10px;margin:10px 0;display:none}
-  .ocr-progress{font-size:12px;color:var(--muted);margin:6px 0}
-  .sharelink{display:flex;gap:8px;align-items:center;margin-top:10px}
-  .sharelink input{flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;font-size:13px}
-  .banner{background:var(--brand-soft);color:var(--brand);padding:9px 14px;border-radius:10px;
-    font-size:12px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
-  .bulkbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;
-    background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-  .bulkbar.hide{display:none}
-  .hint{font-size:12px;color:var(--muted)}
-  @media (max-width:720px){
-    .sidebar{position:fixed;z-index:40;height:100%;transform:translateX(-100%);transition:.2s}
-    .sidebar.open{transform:translateX(0)}
-    .menubtn{display:inline-flex!important}
-    .row2{grid-template-columns:1fr}
-    .stats{display:none}
-  }
-  .menubtn{display:none}
+/* 标签栏 + 工具栏 合并 */
+.tabbar{padding:8px 14px;background:var(--panel);display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:2px;background:#f1f3f7;border-radius:10px;padding:3px}
+.tab{padding:6px 14px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:5px;user-select:none}
+.tab.active{background:#fff;color:var(--ink);box-shadow:var(--shadow-sm)}
+.tab .badge{background:var(--brand);color:#fff;font-size:10px;border-radius:8px;padding:1px 6px;font-weight:700}
+.select{padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:13px;outline:none;cursor:pointer}
+.select:focus{border-color:var(--brand)}
+
+/* 卡片网格 */
+.content{flex:1;overflow-y:auto;padding:12px 14px 100px;-webkit-overflow-scrolling:touch}
+.cardgrid{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:760px){ .cardgrid{grid-template-columns:repeat(2,1fr);gap:12px} }
+@media (min-width:1080px){ .cardgrid{grid-template-columns:repeat(3,1fr);gap:14px} }
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-lg);
+  display:flex;gap:12px;padding:12px;box-shadow:var(--shadow-sm);position:relative;transition:.12s}
+.card:hover{box-shadow:var(--shadow)}
+.card-img{width:84px;height:84px;flex:0 0 84px;border-radius:10px;background:#f4f5f7;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;position:relative}
+.card-img img{width:100%;height:100%;object-fit:cover;display:block}
+.card-img .ph{font-size:32px;color:var(--muted-2)}
+.card-img-upload{position:absolute;inset:0;background:rgba(0,0,0,.4);color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;opacity:0;transition:.15s;cursor:pointer}
+.card:hover .card-img-upload{opacity:1}
+.card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.card-name{font-size:14.5px;font-weight:600;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical}
+.card-sub{font-size:11.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-price{font-size:17px;color:var(--price);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:2px}
+.card-price .unit{font-size:12px;color:var(--muted);font-weight:400;margin-left:3px}
+.card-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+.tag{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border-radius:20px;font-size:11px;background:#eef1f6;color:var(--muted);font-weight:500;line-height:1.5}
+.tag.hot{background:#fff0eb;color:var(--orange);font-weight:600}
+.tag.new{background:#fff5e6;color:var(--warn);font-weight:600}
+.tag.pending{background:#fff5e6;color:var(--warn);font-weight:600}
+.tag.rose{background:#ffe7e8;color:var(--brand);font-weight:600}
+.card-actions{position:absolute;top:6px;right:6px;display:flex;gap:4px;opacity:0;transition:.12s}
+.card:hover .card-actions{opacity:1}
+.mini-btn{width:24px;height:24px;border:none;background:rgba(255,255,255,.95);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);box-shadow:var(--shadow-sm)}
+.mini-btn:hover{color:var(--ink)}
+.mini-btn.danger:hover{color:var(--price)}
+
+/* 数量步进器 */
+.qty{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:8px;background:#fff;align-self:flex-end;margin-top:auto}
+.qty button{width:30px;height:30px;border:none;background:transparent;font-size:16px;color:var(--ink);font-weight:600;border-radius:8px}
+.qty button:hover{background:#f1f3f7}
+.qty button:active{background:var(--brand-soft);color:var(--brand)}
+.qty input{width:38px;height:30px;border:none;background:transparent;text-align:center;font-weight:700;font-size:13px;outline:none;font-variant-numeric:tabular-nums}
+.qty input::-webkit-outer-spin-button,.qty input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.qty.lg button{width:32px;height:32px}
+.qty.lg input{width:44px;height:32px;font-size:14px}
+
+.card-right{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-end;min-width:90px;gap:6px}
+
+/* 空状态 */
+.empty{padding:80px 20px;text-align:center;color:var(--muted)}
+.empty .ico{font-size:48px;margin-bottom:8px;opacity:.5}
+.empty h3{color:var(--ink);font-size:16px;margin:0 0 6px}
+
+/* 底部统计栏 */
+.bottombar{position:sticky;bottom:0;background:var(--panel);border-top:1px solid var(--line);
+  padding:10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 -4px 14px rgba(0,0,0,.04);z-index:10}
+.bottombar .info{flex:1;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.bottombar .info .item{color:var(--muted);font-size:12px}
+.bottombar .info .item b{color:var(--ink);font-size:15px;margin-left:4px;font-variant-numeric:tabular-nums}
+.bottombar .total{font-size:20px;font-weight:800;color:var(--price);font-variant-numeric:tabular-nums}
+.bottombar .actions{display:flex;gap:8px}
+
+/* 弹窗 */
+.mask{position:fixed;inset:0;background:rgba(15,23,35,.5);display:none;align-items:center;
+  justify-content:center;z-index:50;padding:16px}
+.mask.show{display:flex;animation:fadeIn .15s}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:#fff;border-radius:16px;width:min(720px,100%);max-height:90vh;overflow:auto;
+  padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.modal h3{margin:0 0 12px;font-size:16px}
+.field{margin-bottom:10px}
+.field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+.field input,.field textarea,.field select{width:100%;padding:9px 11px;border:1px solid var(--line);
+  border-radius:9px;font-size:13px;outline:none;background:#fff}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--brand)}
+.field textarea{min-height:140px;resize:vertical;font-family:inherit;line-height:1.6}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:9px;
+  font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:5px;transition:.12s}
+.btn:hover{border-color:#c9d2e0}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{background:#e94c50}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--ink)}
+.btn.ghost:hover{background:#f1f3f7}
+.btn.danger{color:var(--price);border-color:#ffc1c3}
+.btn.sm{padding:5px 10px;font-size:12px}
+.hint{font-size:12px;color:var(--muted);line-height:1.6}
+.hint code{background:#f1f3f7;padding:1px 5px;border-radius:4px;font-size:11.5px}
+
+/* 分类管理 */
+.catlist{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;margin:6px 0;border:1px solid var(--line);border-radius:9px;padding:6px}
+.catrow{display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:7px;background:#fafbfc}
+.catrow input{flex:1;border:1px solid transparent;background:transparent;padding:4px 6px;border-radius:6px;font-size:13px;outline:none}
+.catrow input:focus{border-color:var(--brand);background:#fff}
+
+/* 筛选弹窗 */
+.chk-row{display:flex;align-items:center;gap:6px;padding:5px 0;cursor:pointer}
+.chk-row input{width:15px;height:15px;cursor:pointer}
+
+/* 分类设置 */
+.tag-input{display:flex;gap:6px;margin-top:6px}
+.tag-input input{flex:1;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;outline:none}
+.tag-input button{padding:7px 12px;border:1px solid var(--line);background:#fff;border-radius:8px;font-size:12px;color:var(--ink);font-weight:600}
+.tag-input button:hover{background:#f1f3f7}
+
+/* 顶部大按钮 */
+.fab{display:none}
+
+/* 响应：手机 */
+@media (max-width:720px){
+  .sidebar{position:fixed;z-index:40;height:100%;transform:translateX(-100%);transition:.2s;box-shadow:0 0 30px rgba(0,0,0,.1)}
+  .sidebar.open{transform:translateX(0)}
+  .sidebar-mask{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:39;display:none}
+  .sidebar-mask.show{display:block}
+  .menubtn{display:inline-flex!important}
+  .row2,.row3{grid-template-columns:1fr}
+  .topbar .stats{display:none}
+  .content{padding:10px 10px 100px}
+  .card{padding:10px;gap:10px}
+  .card-img{width:72px;height:72px;flex-basis:72px}
+  .bottombar{padding:8px 10px}
+  .bottombar .info{gap:8px}
+  .bottombar .info .item{font-size:11px}
+  .bottombar .info .item b{font-size:14px}
+  .bottombar .total{font-size:17px}
+}
+.menubtn{display:none}
 </style>
 </head>
 <body>
 <div class="app">
+  <div class="sidebar-mask" id="sidebarMask"></div>
+
   <!-- 侧边栏 -->
   <aside class="sidebar" id="sidebar">
-    <div class="brand"><span class="dot"></span>材料价格库</div>
+    <div class="brand"><span class="dot">¥</span>材料价格库</div>
     <div class="side-scroll" id="nav"></div>
   </aside>
 
   <!-- 主区 -->
   <main class="main">
     <div class="topbar">
-      <button class="btn ghost sm menubtn" id="menuBtn">☰</button>
-      <h1 id="pageTitle">我的材料</h1>
+      <button class="iconbtn menubtn" id="menuBtn">☰</button>
+      <h1 id="pageTitle">商品</h1>
       <div id="shareBanner"></div>
+      <div class="searchbox"><input id="search" placeholder="搜索名称 / 型号 / 规格…"></div>
+      <button class="iconbtn" id="cloudBtn" title="云同步">☁️</button>
+      <button class="iconbtn" id="shareBtn" title="分享">🔗</button>
+      <button class="iconbtn" id="settingsBtn" title="设置">⚙️</button>
       <div class="stats" id="stats"></div>
     </div>
 
-    <div class="toolbar" id="toolbar">
-      <button class="btn primary" id="addBtn">＋ 新增材料</button>
-      <button class="btn" id="importBtn">📷 上传图片识别</button>
-      <input class="search" id="search" placeholder="搜索材料 / 供应商…">
-      <button class="btn ghost" id="cloudBtn">☁️ 云同步</button>
-      <button class="btn ghost" id="shareBtn" style="margin-left:auto">🔗 生成分享链接</button>
-    </div>
-
-    <div class="content">
-      <div class="bulkbar hide" id="bulkbar">
-        <span class="hint" id="bulkInfo">已选 0 项</span>
-        <select class="sel" id="bulkCat" style="width:auto;max-width:180px"></select>
-        <button class="btn sm primary" id="bulkMove">移动到分类</button>
-        <button class="btn sm warn" id="bulkDel">删除选中</button>
-        <button class="btn sm ghost" id="bulkClear">取消选择</button>
+    <div class="tabbar">
+      <div class="tabs">
+        <div class="tab active" data-tab="items">商品</div>
+        <div class="tab" data-tab="new">上新 <span class="badge" id="newBadge" style="display:none">0</span></div>
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:34px"><input type="checkbox" class="chk selall" id="selAll"></th>
-            <th>材料名称</th>
-            <th style="width:140px">分类</th>
-            <th style="width:120px">供应商</th>
-            <th style="width:110px">单价</th>
-            <th style="width:70px">数量</th>
-            <th style="width:70px">单位</th>
-            <th style="width:110px">小计</th>
-            <th style="width:60px" id="opHead">操作</th>
-          </tr>
-        </thead>
-        <tbody id="tbody"></tbody>
-      </table>
-      <div class="empty" id="empty" style="display:none">这里还没有材料。点「📷 上传图片识别」或「＋ 新增材料」开始吧。</div>
+      <select class="select" id="sortBy">
+        <option value="newest">最新优先</option>
+        <option value="price-asc">价格 ↑</option>
+        <option value="price-desc">价格 ↓</option>
+        <option value="name">名称 A-Z</option>
+        <option value="hot">🔥 推荐优先</option>
+      </select>
+      <button class="btn sm" id="filterBtn">🔍 筛选</button>
+      <button class="btn sm primary" id="addBtn" style="margin-left:auto">＋ 新增</button>
     </div>
 
-    <div class="calcbar">
-      <span class="lbl">勾选合计</span>
-      <span class="total" id="total">¥0.00</span>
-      <span class="lbl" id="calcInfo">（勾选材料自动加总，可按分类筛选后求和）</span>
+    <div class="content" id="content">
+      <div class="cardgrid" id="cardgrid"></div>
+      <div class="empty" id="empty" style="display:none">
+        <div class="ico">📦</div>
+        <h3>这里还没有材料</h3>
+        <p>点右上「＋ 新增」开始添加，或在「设置」里批量导入</p>
+      </div>
+    </div>
+
+    <div class="bottombar">
+      <div class="info">
+        <div class="item">已选 <b id="selCount">0</b> 件</div>
+        <div class="item">合计 <span class="total" id="total">¥0.00</span></div>
+      </div>
+      <div class="actions">
+        <button class="btn sm ghost" id="clearCart">清空</button>
+        <button class="btn sm" id="exportBtn">📤 导出</button>
+        <button class="btn sm" id="importBtn">📥 批量</button>
+      </div>
     </div>
   </main>
 </div>
 
 <!-- 新增/编辑弹窗 -->
-<div class="mask" id="addModal">
+<div class="mask" id="editModal">
   <div class="modal">
-    <h3>新增材料</h3>
-    <div class="row2">
-      <div class="field"><label>材料名称</label><input id="f_name" placeholder="如：925银珠 4mm"></div>
-      <div class="field"><label>单价（¥）</label><input id="f_price" type="number" step="0.01" placeholder="0.00"></div>
+    <h3 id="editTitle">新增材料</h3>
+    <div class="field">
+      <label>图片（可选，点方框上传）</label>
+      <div id="editImgBox" style="width:120px;height:120px;border:1.5px dashed var(--line);border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;background:#fafbfc;color:var(--muted);overflow:hidden">
+        <span id="editImgPh" style="font-size:13px">+ 选图片</span>
+        <img id="editImg" style="max-width:100%;max-height:100%;object-fit:cover;display:none">
+      </div>
+      <input type="file" id="editImgInput" accept="image/*" style="display:none">
     </div>
     <div class="row2">
-      <div class="field"><label>分类</label><select id="f_cat"></select></div>
-      <div class="field"><label>供应商</label><input id="f_sup" placeholder="如：义乌老李"></div>
+      <div class="field"><label>材料名称 *</label><input id="ed_name" placeholder="如：925银珠"></div>
+      <div class="field"><label>型号</label><input id="ed_model" placeholder="如：A290-22"></div>
     </div>
     <div class="row2">
-      <div class="field"><label>数量</label><input id="f_qty" type="number" step="1" value="1"></div>
-      <div class="field"><label>单位</label><input id="f_unit" placeholder="克/个/包/米…"></div>
+      <div class="field"><label>规格</label><input id="ed_spec" placeholder="如：15x17m 1550粒"></div>
+      <div class="field"><label>单价（¥）*</label><input id="ed_price" type="number" step="0.01" placeholder="0.00"></div>
     </div>
-    <div class="field"><label>备注</label><input id="f_note" placeholder="可选"></div>
+    <div class="row3">
+      <div class="field"><label>单位</label><input id="ed_unit" placeholder="颗/包/斤/条…"></div>
+      <div class="field"><label>分类</label><select id="ed_cat"></select></div>
+      <div class="field"><label>供应商</label><input id="ed_sup" placeholder="义乌老李"></div>
+    </div>
+    <div class="row2">
+      <div class="field" style="display:flex;align-items:center;gap:6px;padding-top:18px">
+        <input type="checkbox" id="ed_hot" style="width:16px;height:16px">
+        <label style="margin:0">🔥 标记为推荐（爆款）</label>
+      </div>
+      <div class="field"><label>备注</label><input id="ed_note" placeholder="可选"></div>
+    </div>
     <div class="modal-actions">
-      <button class="btn ghost" id="addCancel">取消</button>
-      <button class="btn primary" id="addSave">保存</button>
+      <button class="btn ghost" id="editCancel">取消</button>
+      <button class="btn danger" id="editDelete" style="display:none">删除</button>
+      <button class="btn primary" id="editSave">保存</button>
     </div>
   </div>
 </div>
 
-<!-- 上传识别弹窗 -->
-<div class="mask" id="importModal">
+<!-- 批量导入弹窗 -->
+<div class="mask" id="bulkModal">
   <div class="modal">
-    <h3>上传图片 / 粘贴文字，智能识别</h3>
+    <h3>📥 批量录入</h3>
+    <p class="hint">每行一条，用 <code>Tab</code> 或 <code>|</code> 分隔字段：<br>
+      <code>名称  型号  规格  价格  单位  分类  供应商</code><br>
+      只填名称和价格也能识别（自动找数字当价格）。</p>
     <div class="field">
-      <label>1）上传供应商截图或拍照（可多选）</label>
-      <input type="file" id="imgInput" accept="image/*" multiple>
+      <label>1）图片（可选，仅作参考）</label>
+      <input type="file" id="bulkImg" accept="image/*" style="font-size:12px">
+      <div id="bulkImgName" class="hint" style="margin-top:4px"></div>
     </div>
-    <img class="imgprev" id="imgPrev">
-    <div class="ocr-progress" id="ocrProgress"></div>
     <div class="field">
-      <label>2）识别结果 / 或直接粘贴文字（每行一条，含名称与价格）</label>
-      <textarea id="ocrText" placeholder="例：&#10;925银珠 0.35元/颗 老李&#10;弹力线 12元/卷 小王&#10;耳钩 0.08 老李"></textarea>
+      <label>2）一行一条材料（按 <code>Tab</code> 分隔最快）</label>
+      <textarea id="bulkText" placeholder="例：&#10;925银珠&#9;A001&#9;5mm 100颗&#9;0.35&#9;颗&#9;金属/五金&#9;老李&#10;渐变白菜叶&#9;A290-22&#9;15x17m 1550粒&#9;22&#9;斤&#9;珠子/宝石&#9;小陈"></textarea>
     </div>
-    <div class="field" style="display:flex;align-items:center;gap:8px">
-      <input type="checkbox" id="allPending" checked>
-      <label style="margin:0">先全部放入「待分类」，之后再归类（推荐）</label>
+    <div class="field" style="display:flex;align-items:center;gap:6px">
+      <input type="checkbox" id="bulkPending" checked style="width:16px;height:16px">
+      <label style="margin:0">先全部放入「待分类」，之后批量归类（推荐）</label>
     </div>
     <div class="modal-actions">
-      <button class="btn ghost" id="runOcr">识别图片文字</button>
-      <button class="btn ghost" id="importCancel">取消</button>
-      <button class="btn primary" id="importSave">导入到材料库</button>
+      <button class="btn ghost" id="bulkCancel">取消</button>
+      <button class="btn primary" id="bulkSave">导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 筛选弹窗 -->
+<div class="mask" id="filterModal">
+  <div class="modal">
+    <h3>🔍 筛选</h3>
+    <div class="row2">
+      <div class="field"><label>最低价</label><input id="fl_min" type="number" step="0.01" placeholder="不限"></div>
+      <div class="field"><label>最高价</label><input id="fl_max" type="number" step="0.01" placeholder="不限"></div>
+    </div>
+    <div class="field">
+      <label>分类（多选）</label>
+      <div id="fl_cats" style="max-height:200px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:8px"></div>
+    </div>
+    <div class="field">
+      <label>供应商（多选）</label>
+      <div id="fl_sups" style="max-height:140px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:8px"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="fl_reset">重置</button>
+      <button class="btn ghost" id="fl_cancel">取消</button>
+      <button class="btn primary" id="fl_apply">应用筛选</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="mask" id="setModal">
+  <div class="modal">
+    <h3>⚙️ 设置</h3>
+    <div class="field">
+      <label>分类管理</label>
+      <div class="catlist" id="catList"></div>
+      <div class="tag-input">
+        <input id="newCatInput" placeholder="新分类名（如：珍珠色）">
+        <button id="newCatBtn">添加</button>
+      </div>
+    </div>
+    <div class="field">
+      <label>数据</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="setExport">📤 导出全部（JSON）</button>
+        <button class="btn" id="setImport">📥 从文件导入</button>
+        <input type="file" id="setImportFile" accept=".json" style="display:none">
+      </div>
+      <p class="hint" style="margin-top:6px">所有数据存在浏览器本地，建议开启「☁️ 云同步」防丢失。</p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="setClose">关闭</button>
     </div>
   </div>
 </div>
@@ -235,10 +379,10 @@
 <!-- 分享弹窗 -->
 <div class="mask" id="shareModal">
   <div class="modal">
-    <h3>分享链接</h3>
-    <p class="hint">对方打开链接即可查看材料价格，并能勾选加总计算。你之后修改并「更新分享」即可同步。</p>
-    <div class="sharelink">
-      <input id="shareUrl" readonly>
+    <h3>🔗 分享链接</h3>
+    <p class="hint">对方打开链接即可查看材料并下单加总。你之后修改，点「更新分享」即可同步。</p>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+      <input id="shareUrl" readonly style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;font-size:13px">
       <button class="btn primary sm" id="copyLink">复制</button>
     </div>
     <div class="modal-actions">
@@ -252,14 +396,21 @@
 <div class="mask" id="cloudModal">
   <div class="modal">
     <h3>☁️ 云端同步（跨设备）</h3>
-    <p class="hint">用一个「库ID」把你的材料库存到服务器。在任意设备输入同一个库ID，即可载入同一份数据。换电脑 / 清缓存也不丢。</p>
-    <div class="sharelink"><input id="cloudIdView" readonly><button class="btn sm primary" id="copyCloudId">复制库ID</button></div>
-    <div class="field" id="bindRow">
-      <label>绑定已有库ID（在另一台设备创建后会得到）</label>
-      <div class="sharelink"><input id="bindInput" placeholder="粘贴库ID"><button class="btn sm primary" id="bindBtn">绑定并载入</button></div>
+    <p class="hint">用一个「库ID」把你的材料存到服务器。在任何设备输入同一个库ID，即可载入同一份数据。换电脑/清缓存也不丢。</p>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+      <input id="cloudIdView" readonly style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#f8fafc;font-size:13px">
+      <button class="btn primary sm" id="copyCloudId">复制库ID</button>
     </div>
-    <div class="field" style="display:flex;align-items:center;gap:8px">
-      <input type="checkbox" id="autoSync" checked><label style="margin:0">自动同步（每次改动自动存云端）</label>
+    <div class="field" id="bindRow" style="margin-top:14px">
+      <label>绑定已有库ID（在另一台设备创建后会得到）</label>
+      <div style="display:flex;gap:8px">
+        <input id="bindInput" placeholder="粘贴库ID" style="flex:1;padding:9px 11px;border:1px solid var(--line);border-radius:9px;font-size:13px">
+        <button class="btn sm primary" id="bindBtn">绑定并载入</button>
+      </div>
+    </div>
+    <div class="field" style="display:flex;align-items:center;gap:6px">
+      <input type="checkbox" id="autoSync" checked style="width:16px;height:16px">
+      <label style="margin:0">自动同步（每次改动自动存云端）</label>
     </div>
     <div class="modal-actions">
       <button class="btn ghost" id="cloudClose">关闭</button>
@@ -271,385 +422,742 @@
   </div>
 </div>
 
+<!-- 图片预览 -->
+<div class="mask" id="imgModal">
+  <div style="position:relative">
+    <img id="imgModalImg" style="max-width:90vw;max-height:90vh;border-radius:12px;display:block">
+    <button class="iconbtn" id="imgModalClose" style="position:absolute;top:-8px;right:-8px;background:#fff;box-shadow:var(--shadow)">✕</button>
+  </div>
+</div>
+
 <script>
 /* ============ 状态 ============ */
 const LS_MAT = "mpa_materials_v1";
 const LS_CAT = "mpa_categories_v1";
+const LS_QTY = "mpa_qty_v1";
 const DEFAULT_CATS = ["金属/五金","珠子/宝石","链条/线材","配件/扣","包装","工具","其他","待分类"];
 const CAT_KEYWORDS = {
-  "金属/五金":["银","铜","铁","钢","合金","镀","锌","金","铝","钛","五金"],
-  "珠子/宝石":["珠","玉","水晶","琉璃","玛瑙","钻","石","珍珠","翡","珊","宝"],
-  "链条/线材":["链","绳","线","皮筋","弹力","丝","带"],
-  "配件/扣":["扣","环","耳","针","夹","托","吊","圈","钩","牌","配件"],
-  "包装":["盒","袋","包装","标签","贴","纸","opp"],
-  "工具":["钳","剪","胶","尺","刀","灯"]
+  "金属/五金":["银","铜","铁","钢","合金","镀","锌","金","铝","钛","五金","耳钉","耳钩","别针","T针","9字针"],
+  "珠子/宝石":["珠","玉","水晶","琉璃","玛瑙","钻","石","珍珠","翡","珊","宝","米珠","管珠","亚克力","切面","爪钻","莱茵石"],
+  "链条/线材":["链","绳","线","皮筋","弹力","丝","带","铜丝","钢线","棉线","蜡线"],
+  "配件/扣":["扣","环","耳","夹","托","吊","圈","钩","牌","龙虾扣","弹簧扣","延长链","扣头"],
+  "包装":["盒","袋","包装","标签","贴","纸","opp","自封袋","气泡袋"],
+  "工具":["钳","剪","胶","尺","刀","灯","尖嘴","圆嘴","斜口","手柄","胶水"]
 };
-let materials = load(LS_MAT, []);
-let categories = load(LS_CAT, DEFAULT_CATS);
-let mode = "owner";          // owner | shared
+
+let materials = loadArr(LS_MAT, []);
+let categories = loadArr(LS_CAT, DEFAULT_CATS);
+let qtys = loadObj(LS_QTY, {});  // {materialId: number}
+let mode = "owner";
 let shareId = null;
 let shareData = null;
-let filter = {type:"all", value:""};
-let selected = new Set();
+let activeView = "all"; // all | pending | hot | <cat>
+let activeTab = "items"; // items | new
+let sortBy = "newest";
 let searchKw = "";
+let filterState = {min:0, max:0, cats:[], sups:[]};
+let editImageData = "";  // 编辑中暂存
+let editingId = null;
+
 const uid = () => Math.random().toString(36).slice(2,9)+Date.now().toString(36);
 
-function load(k, d){ try{return JSON.parse(localStorage.getItem(k)) ?? d;}catch(e){return d;} }
+/* ============ 存储 ============ */
+function loadArr(k,d){ try{const v=JSON.parse(localStorage.getItem(k));return Array.isArray(v)?v:d;}catch(e){return d;} }
+function loadObj(k,d){ try{const v=JSON.parse(localStorage.getItem(k));return v&&typeof v==="object"?v:d;}catch(e){return d;} }
 function save(){
-  if(mode==="owner"){ localStorage.setItem(LS_MAT, JSON.stringify(materials));
-    localStorage.setItem(LS_CAT, JSON.stringify(categories)); }
+  if(mode==="owner"){
+    localStorage.setItem(LS_MAT, JSON.stringify(materials));
+    localStorage.setItem(LS_CAT, JSON.stringify(categories));
+    localStorage.setItem(LS_QTY, JSON.stringify(qtys));
+  }
   autoCloudSave();
 }
-function allSuppliers(){ return [...new Set(materials.map(m=>m.supplier).filter(Boolean))]; }
-function autoCategorize(text){
+
+/* ============ 迁移老数据 ============ */
+function migrate(m){
+  return {
+    id: m.id || uid(),
+    name: m.name || "",
+    model: m.model || "",
+    spec: m.spec || "",
+    category: m.category || "待分类",
+    supplier: m.supplier || "",
+    price: +m.price || 0,
+    unit: m.unit || "",
+    image: m.image || "",
+    hot: !!m.hot,
+    note: m.note || "",
+    createdAt: m.createdAt || Date.now()
+  };
+}
+materials = materials.map(migrate);
+
+/* ============ 工具 ============ */
+const allSuppliers = () => [...new Set(materials.map(m=>m.supplier).filter(Boolean))];
+const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmt = n => (parseFloat(n)||0).toFixed(2);
+const isNew = m => (Date.now() - (m.createdAt||0)) < 7*24*3600*1000;  // 7天内
+
+function autoCat(text){
   for(const [cat,kws] of Object.entries(CAT_KEYWORDS)){
     if(kws.some(k=>text.includes(k))) return cat;
   }
   return null;
 }
 
-/* ============ 分享模式检测 ============ */
-(function detectShare(){
-  const path = location.pathname;
-  const m = path.match(/^\/share\/([\w-]+)/);
-  if(m){ shareId = m[1]; mode="shared"; }
-  const q = new URLSearchParams(location.search).get("share");
-  if(q && !shareId){ shareId=q; mode="shared"; }
-})();
-
-/* ============ 渲染 ============ */
-function suppliersOf(){ return allSuppliers(); }
-function counts(){
-  const byCat={}, bySup={};
-  let pending=0;
-  for(const m of materials){
-    byCat[m.category]=(byCat[m.category]||0)+1;
-    if(m.category==="待分类") pending++;
-    if(m.supplier) bySup[m.supplier]=(bySup[m.supplier]||0)+1;
-  }
-  return {byCat,bySup,pending,total:materials.length};
-}
-
-function renderNav(){
-  const c = counts();
-  let html = "";
-  html += navItem("all","📦","全部材料",c.total);
-  html += navItem("pending","🟡","待分类",c.pending,true);
-  html += `<div class="side-title">分类</div>`;
-  const cats = categories.filter(x=>x!=="待分类");
-  for(const cat of cats) html += navItem("cat",catIcon(cat),cat,c.byCat[cat]||0);
-  if(c.bySup && Object.keys(c.bySup).length){
-    html += `<div class="side-title">供应商</div>`;
-    for(const s of Object.keys(c.bySup).sort()) html += navItem("sup","🏷️",s,c.bySup[s]);
-  }
-  document.getElementById("nav").innerHTML = html;
-  document.querySelectorAll("#nav .nav").forEach(el=>{
-    el.onclick=()=>{ filter={type:el.dataset.type, value:el.dataset.value}; selected.clear(); renderAll();
-      closeSidebar(); };
-  });
-}
-function navItem(type,ic,label,ct,pending){
-  const active = (filter.type===type && filter.value===(type==="cat"?label:"")) ? "active":"";
-  const pen = pending?"pending":"";
-  return `<div class="nav ${active} ${pen}" data-type="${type}" data-value="${type==="cat"?esc(label):""}">
-    <span class="ic">${ic}</span><span>${esc(label)}</span><span class="ct">${ct}</span></div>`;
-}
-function catIcon(c){ if(c.includes("珠")||c.includes("宝"))return "💎"; if(c.includes("链")||c.includes("线"))return "🧵";
-  if(c.includes("包"))return "📦"; if(c.includes("工"))return "🛠️"; if(c.includes("金")||c.includes("五"))return "🔩"; return "📂"; }
-
-function renderStats(){
-  const c = counts();
-  document.getElementById("stats").innerHTML =
-    `<span><b>${c.total}</b>条材料</span><span><b>${c.pending}</b>待分类</span><span><b>${categories.length-1}</b>个分类</span>`;
-}
-
-function filtered(){
-  let list = materials.slice();
-  if(filter.type==="cat") list = list.filter(m=>m.category===filter.value);
-  else if(filter.type==="pending") list = list.filter(m=>m.category==="待分类");
-  else if(filter.type==="sup") list = list.filter(m=>m.supplier===filter.value);
-  if(searchKw){ const k=searchKw.toLowerCase();
-    list = list.filter(m=>(m.name+" "+(m.supplier||"")).toLowerCase().includes(k)); }
-  return list;
-}
-
-function renderTable(){
-  const list = filtered();
-  const tb = document.getElementById("tbody");
-  const owner = mode==="owner";
-  document.getElementById("opHead").style.display = owner?"":"none";
-  if(!list.length){ tb.innerHTML=""; document.getElementById("empty").style.display="block"; return; }
-  document.getElementById("empty").style.display="none";
-  tb.innerHTML = list.map(m=>{
-    const sub = (parseFloat(m.price)||0)*(parseFloat(m.qty)||1);
-    const checked = selected.has(m.id)?"checked":"";
-    const catTag = m.category==="待分类"?`<span class="tag pending">待分类</span>`:esc(m.category);
-    const op = owner?`<button class="row-del" data-del="${m.id}">删除</button>`:"";
-    return `<tr data-id="${m.id}">
-      <td><input type="checkbox" class="chk rowchk" data-id="${m.id}" ${checked}></td>
-      <td>${owner?`<input class="cell-edit" data-f="name" data-id="${m.id}" value="${esc(m.name)}">`:esc(m.name)}</td>
-      <td>${owner?`<select class="sel" data-f="category" data-id="${m.id}">${catOptions(m.category)}</select>`:catTag}</td>
-      <td>${owner?`<input class="cell-edit" data-f="supplier" data-id="${m.id}" value="${esc(m.supplier||"")}">`:esc(m.supplier||"—")}</td>
-      <td><span class="price">¥${fmt(m.price)}</span></td>
-      <td>${owner?`<input class="cell-edit" data-f="qty" data-id="${m.id}" value="${esc(m.qty??1)}" style="max-width:56px">`:(m.qty??1)}</td>
-      <td>${owner?`<input class="cell-edit" data-f="unit" data-id="${m.id}" value="${esc(m.unit||"")}" style="max-width:60px">`:esc(m.unit||"—")}</td>
-      <td><span class="price">¥${fmt(sub)}</span></td>
-      <td>${op}</td>
-    </tr>`;
-  }).join("");
-
-  // 事件绑定
-  tb.querySelectorAll("[data-f]").forEach(el=>{
-    const ev = (el.tagName==="SELECT")?"change":"input";
-    el.addEventListener(ev, e=>{
-      const id=e.target.dataset.id, f=e.target.dataset.f, v=e.target.value;
-      const m = materials.find(x=>x.id===id); if(!m) return;
-      m[f] = (f==="price"||f==="qty")? (parseFloat(v)||0) : v;
-      save(); renderStats(); renderNav(); updateTotal();
-    });
-  });
-  tb.querySelectorAll("[data-del]").forEach(el=>{
-    el.onclick=()=>{ materials = materials.filter(x=>x.id!==el.dataset.del); selected.delete(el.dataset.del);
-      save(); renderAll(); };
-  });
-  tb.querySelectorAll(".rowchk").forEach(el=>{
-    el.onchange=e=>{ if(e.target.checked) selected.add(el.dataset.id); else selected.delete(el.dataset.id);
-      syncBulk(); updateTotal(); };
-  });
-}
-function catOptions(cur){
-  return categories.map(c=>`<option ${c===cur?"selected":""}>${esc(c)}</option>`).join("");
-}
-
-function renderAll(){ renderNav(); renderStats(); renderTable(); syncBulk(); updateTotal(); }
-
-/* ============ 计算器 ============ */
-function updateTotal(){
-  let sum=0,n=0;
-  filtered().forEach(m=>{ if(selected.has(m.id)){ sum+=(parseFloat(m.price)||0)*(parseFloat(m.qty)||1); n++; } });
-  document.getElementById("total").textContent = "¥"+fmt(sum);
-  document.getElementById("calcInfo").textContent = n?`（已勾选 ${n} 项）`:"（勾选材料自动加总，可按分类筛选后求和）";
-}
-function syncBulk(){
-  const bar=document.getElementById("bulkbar");
-  const owner = mode==="owner";
-  if(!owner || selected.size===0){ bar.classList.add("hide"); return; }
-  bar.classList.remove("hide");
-  document.getElementById("bulkInfo").textContent = `已选 ${selected.size} 项`;
-  document.getElementById("bulkCat").innerHTML = categories.filter(c=>c!=="待分类").map(c=>`<option>${esc(c)}</option>`).join("");
-}
-
-/* ============ 导入/识别 ============ */
-function parseMaterialText(text, allPending){
+/* ============ 解析批量文本 ============ */
+function parseBulk(text, allPending){
   const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   const out=[];
   for(const line of lines){
-    if(/^[\d.,\s¥￥元块]+$/.test(line)) continue; // 纯数字行跳过
-    // 价格：取行内最后一个数字（带/不带小数）
-    const nums = [...line.matchAll(/(?:¥|￥|RMB|rmb)?\s*(\d{1,3}(?:,\d{3})*|\d+)(?:\.\d+)?/g)]
-      .map(x=>parseFloat(x[1].replace(/,/g,""))).filter(n=>!isNaN(n));
-    let price = nums.length? nums[nums.length-1] : 0;
-    let name = line.replace(/[¥￥RMBrmb\s]*\d{1,3}(?:,\d{3})*(?:\.\d+)?/g,"")
-                   .replace(/[¥￥RMBrmb元块]/gi,"").trim();
-    let unit=""; const um=name.match(/(?:克|g|个|件|包|米|m|对|串|把|卷|根|粒|只|支|张|套|片|斤|kg)\s*$/i);
-    if(um){ unit=um[0].trim(); name=name.replace(um[0],"").trim(); }
-    let supplier=""; for(const s of allSuppliers()){ if(line.includes(s)){supplier=s;break;} }
-    let category;
-    if(allPending) category="待分类";
-    else { const auto=autoCategorize(name||line); category = auto||"待分类"; }
-    out.push({id:uid(), name:name||"(未命名)", category, supplier,
-      price:price||0, unit, qty:1, note:"", createdAt:Date.now()});
+    // 分隔符: tab 优先，其次 |，再次多空格
+    let parts;
+    if(line.includes("\t")) parts = line.split("\t");
+    else if(line.includes("|")) parts = line.split("|");
+    else parts = line.split(/\s{2,}|\s+/);
+    parts = parts.map(p=>p.trim()).filter(Boolean);
+
+    // 找价格（数字带小数 或 整数+元/块/￥/¥）
+    let price=0, priceIdx=-1;
+    for(let i=0;i<parts.length;i++){
+      const p = parts[i];
+      const m = p.match(/^(?:¥|￥|RMB)?\s*(\d{1,5}(?:\.\d+)?)/);
+      if(m && !/^[\u4e00-\u9fa5]+$/.test(p)){ price=parseFloat(m[1]); priceIdx=i; break; }
+    }
+    // 兜底：任意含小数的数字
+    if(!price){
+      const m = line.match(/(\d+\.\d+)/);
+      if(m){ price=parseFloat(m[1]); }
+    }
+    if(price<=0) continue;  // 没价格就跳过
+
+    // 拆字段
+    let name="", model="", spec="", unit="", supplier="", cat="";
+    const nonPrice = parts.filter((_,i)=>i!==priceIdx);
+    name = nonPrice[0] || "";
+    // 找单位
+    const unitMatch = line.match(/(?:¥|￥)?\s*\d+(?:\.\d+)?\s*([\u4e00-\u9fa5A-Za-z]+)/);
+    if(unitMatch) unit = unitMatch[1];
+
+    // 按位置尽量分（价格之后是单位/分类/供应商）
+    if(parts.length >= 7){
+      name=parts[0]; model=parts[1]; spec=parts[2]; price=parseFloat(parts[3])||price; unit=parts[4]; cat=parts[5]; supplier=parts[6];
+    } else if(parts.length >= 5){
+      name=parts[0]; model=parts[1]||""; spec=parts[2]||""; price=parseFloat(parts[3])||price; unit=parts[4]||"";
+    } else if(parts.length === 4){
+      name=parts[0]; price=parseFloat(parts[1])||price; unit=parts[2]||""; supplier=parts[3]||"";
+    } else if(parts.length === 3){
+      name=parts[0]; price=parseFloat(parts[1])||price; supplier=parts[2]||"";
+    } else {
+      name=line; // fallback
+    }
+
+    if(allPending) cat = "待分类";
+    else if(!cat) cat = autoCat(name+" "+spec) || "待分类";
+
+    out.push({id:uid(), name, model, spec, category:cat, supplier,
+      price, unit, image:"", hot:false, note:"", createdAt:Date.now()});
   }
   return out;
 }
 
-/* ============ 分享 ============ */
-async function publish(isUpdate){
-  const payload = {materials, categories, sharedAt:new Date().toISOString()};
-  const body = JSON.stringify(payload);
-  let url = "/api/share", method="POST";
-  if(isUpdate && shareId){ url="/api/share/"+shareId; method="PUT"; }
-  const res = await fetch(url,{method,headers:{"Content-Type":"application/json"},body});
-  if(!res.ok) throw new Error("网络错误");
-  const data = await res.json();
-  if(!isUpdate) shareId = data.id;
-  const link = location.origin + "/share/" + shareId;
-  document.getElementById("shareUrl").value = link;
-  return link;
+/* ============ 渲染：分类导航 ============ */
+function countAll(){ return materials.length; }
+function countPending(){ return materials.filter(m=>m.category==="待分类").length; }
+function countHot(){ return materials.filter(m=>m.hot).length; }
+function countCat(c){ return materials.filter(m=>m.category===c).length; }
+function countNew(){ return materials.filter(m=>isNew(m)).length; }
+
+function renderNav(){
+  const nav = document.getElementById("nav");
+  let html = '<div class="side-title">视图</div>';
+  const views = [
+    {key:"all",  ic:"📦",  label:"全部",     ct:countAll()},
+    {key:"hot",  ic:"🔥",  label:"推荐",     ct:countHot()},
+    {key:"pending", ic:"🟡", label:"待分类", ct:countPending(), warn:true}
+  ];
+  for(const v of views){
+    html += `<div class="nav ${activeView===v.key?'active':''}" data-view="${v.key}">
+      <span class="ic">${v.ic}</span>${v.label}
+      <span class="ct ${v.warn?'warn':''}">${v.ct}</span></div>`;
+  }
+  html += '<div class="side-title">分类</div>';
+  for(const c of categories){
+    if(c==="待分类") continue;
+    const ic = catIcon(c);
+    html += `<div class="nav ${activeView===c?'active':''}" data-view="${esc(c)}">
+      <span class="ic">${ic}</span>${esc(c)}
+      <span class="ct">${countCat(c)}</span></div>`;
+  }
+  nav.innerHTML = html;
+  nav.querySelectorAll(".nav").forEach(el=>{
+    el.onclick = () => { activeView = el.dataset.view; closeSidebar(); renderAll(); };
+  });
 }
 
-/* ============ 事件绑定 ============ */
-document.getElementById("addBtn").onclick=()=>openAdd();
-document.getElementById("addCancel").onclick=()=>hide("addModal");
-document.getElementById("addSave").onclick=()=>{
-  const name=document.getElementById("f_name").value.trim();
-  if(!name){ alert("请填写材料名称"); return; }
-  materials.unshift({id:uid(), name, category:document.getElementById("f_cat").value,
-    supplier:document.getElementById("f_sup").value.trim(),
-    price:parseFloat(document.getElementById("f_price").value)||0,
-    qty:parseInt(document.getElementById("f_qty").value)||1,
-    unit:document.getElementById("f_unit").value.trim(), note:document.getElementById("f_note").value, createdAt:Date.now()});
-  save(); close("addModal"); renderAll();
-};
-document.getElementById("importBtn").onclick=()=>{ fillCatSelect("f_cat"); show("importModal"); };
-document.getElementById("importCancel").onclick=()=>hide("importModal");
-document.getElementById("imgInput").onchange=e=>{
-  const f=e.target.files[0]; if(!f) return;
-  const r=new FileReader(); r.onload=ev=>{ document.getElementById("imgPrev").src=ev.target.result;
-    document.getElementById("imgPrev").style.display="block"; }; r.readAsDataURL(f);
-};
-document.getElementById("runOcr").onclick=runOCR;
-document.getElementById("importSave").onclick=()=>{
-  const text=document.getElementById("ocrText").value;
-  if(!text.trim()){ alert("请先识别或粘贴文字"); return; }
-  const allPending=document.getElementById("allPending").checked;
-  const arr=parseMaterialText(text, allPending);
-  if(!arr.length){ alert("没有解析到材料，请检查格式"); return; }
-  materials = arr.concat(materials);
-  save(); close("importModal"); renderAll();
-  alert(`已导入 ${arr.length} 条，其中待分类可在左侧「待分类」里批量归类。`);
-};
-document.getElementById("shareBtn").onclick=async()=>{
-  if(mode!=="owner") return;
-  show("shareModal");
-  try{
-    if(!shareId){ await publish(false); document.getElementById("shareUpdate").textContent="更新分享"; }
-    else { document.getElementById("shareUrl").value=location.origin+"/share/"+shareId; }
-  }catch(e){ alert("生成失败："+e.message); }
-};
-document.getElementById("shareUpdate").onclick=async()=>{ try{ await publish(true);
-  alert("已更新分享链接，对方刷新即可看到最新内容。"); }catch(e){ alert("更新失败："+e.message); } };
-document.getElementById("copyLink").onclick=()=>{ const i=document.getElementById("shareUrl");
-  i.select(); document.execCommand("copy"); alert("链接已复制"); };
-document.getElementById("shareClose").onclick=()=>hide("shareModal");
-document.getElementById("search").oninput=e=>{ searchKw=e.target.value; renderTable(); updateTotal(); };
-document.getElementById("selAll").onchange=e=>{ const list=filtered();
-  if(e.target.checked) list.forEach(m=>selected.add(m.id)); else list.forEach(m=>selected.delete(m.id));
-  renderTable(); syncBulk(); updateTotal(); };
-document.getElementById("bulkMove").onclick=()=>{ const cat=document.getElementById("bulkCat").value;
-  selected.forEach(id=>{ const m=materials.find(x=>x.id===id); if(m) m.category=cat; });
-  save(); selected.clear(); renderAll(); };
-document.getElementById("bulkDel").onclick=()=>{ materials=materials.filter(m=>!selected.has(m.id));
-  selected.clear(); save(); renderAll(); };
-document.getElementById("bulkClear").onclick=()=>{ selected.clear(); renderAll(); };
-document.getElementById("menuBtn").onclick=()=>document.getElementById("sidebar").classList.toggle("open");
+function catIcon(c){
+  if(c.includes("珠")||c.includes("宝")) return "💎";
+  if(c.includes("链")||c.includes("线")||c.includes("绳")) return "🧵";
+  if(c.includes("金")||c.includes("五")||c.includes("银")||c.includes("铜")) return "🔩";
+  if(c.includes("扣")||c.includes("配")) return "🧷";
+  if(c.includes("包")) return "📦";
+  if(c.includes("工")) return "🛠";
+  if(c.includes("色")||c.includes("UV")||c.includes("马卡")||c.includes("CCB")) return "🎨";
+  return "🏷";
+}
 
-function openAdd(){ fillCatSelect("f_cat"); show("addModal"); }
-function fillCatSelect(id){ document.getElementById(id).innerHTML=
-  categories.map(c=>`<option ${c==="待分类"?"selected":""}>${esc(c)}</option>`).join(""); }
+/* ============ 渲染：标签 / 统计 ============ */
+function renderTabs(){
+  document.querySelectorAll(".tab").forEach(t=>{
+    t.classList.toggle("active", t.dataset.tab===activeTab);
+  });
+  const nb = document.getElementById("newBadge");
+  const n = countNew();
+  if(n>0){ nb.textContent = n; nb.style.display="inline-block"; } else nb.style.display="none";
+}
+function renderStats(){
+  const s = document.getElementById("stats");
+  s.innerHTML = `<span>共 <b>${materials.length}</b> 种</span><span>已选 <b>${sumQty()}</b> 件</span>`;
+}
+
+/* ============ 过滤 + 排序 ============ */
+function filtered(){
+  const kw = searchKw.trim().toLowerCase();
+  let arr = materials.slice();
+  if(activeView==="all"){}
+  else if(activeView==="pending") arr = arr.filter(m=>m.category==="待分类");
+  else if(activeView==="hot") arr = arr.filter(m=>m.hot);
+  else arr = arr.filter(m=>m.category===activeView);
+
+  if(activeTab==="new") arr = arr.filter(isNew);
+
+  if(kw){
+    arr = arr.filter(m =>
+      (m.name||"").toLowerCase().includes(kw) ||
+      (m.model||"").toLowerCase().includes(kw) ||
+      (m.spec||"").toLowerCase().includes(kw) ||
+      (m.supplier||"").toLowerCase().includes(kw));
+  }
+
+  if(filterState.min>0) arr = arr.filter(m=>m.price >= filterState.min);
+  if(filterState.max>0) arr = arr.filter(m=>m.price <= filterState.max);
+  if(filterState.cats.length) arr = arr.filter(m=>filterState.cats.includes(m.category));
+  if(filterState.sups.length) arr = arr.filter(m=>filterState.sups.includes(m.supplier));
+
+  // 排序
+  if(sortBy==="price-asc") arr.sort((a,b)=>a.price-b.price);
+  else if(sortBy==="price-desc") arr.sort((a,b)=>b.price-a.price);
+  else if(sortBy==="name") arr.sort((a,b)=>(a.name||"").localeCompare(b.name||"","zh-CN"));
+  else if(sortBy==="hot") arr.sort((a,b)=>(b.hot?1:0)-(a.hot?1:0));
+  else arr.sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));  // newest
+
+  return arr;
+}
+
+/* ============ 渲染：卡片 ============ */
+function renderCards(){
+  const grid = document.getElementById("cardgrid");
+  const empty = document.getElementById("empty");
+  const list = filtered();
+  if(!list.length){
+    grid.innerHTML = "";
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+
+  let html = "";
+  for(const m of list){
+    const q = qtys[m.id] || 0;
+    const sub = [m.model, m.spec].filter(Boolean).join(" · ") || (m.supplier||"");
+    const sub2 = [m.category, m.supplier].filter(Boolean).join(" · ");
+    const newTag = isNew(m) ? '<span class="tag new">NEW</span>' : "";
+    const hotTag = m.hot ? '<span class="tag hot">🔥 爆</span>' : "";
+    const pendingTag = m.category==="待分类" ? '<span class="tag pending">🟡待分类</span>' : "";
+    const img = m.image
+      ? `<img src="${m.image}" alt="">`
+      : `<span class="ph">📦</span>`;
+    html += `
+      <div class="card" data-id="${m.id}">
+        <div class="card-img" data-act="img">${img}
+          <div class="card-img-upload">换图</div>
+        </div>
+        <div class="card-body">
+          <div class="card-name" title="${esc(m.name)}">${esc(m.name)||"(未命名)"}</div>
+          ${sub?`<div class="card-sub">${esc(sub)}</div>`:""}
+          <div class="card-price">¥${fmt(m.price)}<span class="unit">/${esc(m.unit)||"件"}</span></div>
+          <div class="card-meta">${hotTag}${newTag}${pendingTag}${m.supplier?`<span class="tag">${esc(m.supplier)}</span>`:""}</div>
+        </div>
+        <div class="card-right">
+          <div class="card-actions">
+            <button class="mini-btn" data-act="edit" title="编辑">✎</button>
+            <button class="mini-btn danger" data-act="del" title="删除">✕</button>
+          </div>
+          <div class="qty ${q>0?'lg':''}">
+            <button data-act="dec">−</button>
+            <input type="number" min="0" value="${q}" data-act="qty">
+            <button data-act="inc">+</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  grid.innerHTML = html;
+
+  // 绑定事件
+  grid.querySelectorAll(".card").forEach(card=>{
+    const id = card.dataset.id;
+    card.querySelectorAll("[data-act]").forEach(el=>{
+      const act = el.dataset.act;
+      el.onclick = e => {
+        e.stopPropagation();
+        if(act==="inc") changeQty(id, +1);
+        else if(act==="dec") changeQty(id, -1);
+        else if(act==="qty"){
+          el.addEventListener("change", ()=>setQty(id, parseInt(el.value)||0));
+        }
+        else if(act==="img"){
+          const m = materials.find(x=>x.id===id);
+          if(m && m.image) showImg(m.image);
+          else openEdit(id);  // 没图就进编辑
+        }
+        else if(act==="edit") openEdit(id);
+        else if(act==="del") delMaterial(id);
+      };
+    });
+    // 数量 input 单独绑
+    const qinp = card.querySelector('input[data-act="qty"]');
+    if(qinp) qinp.onchange = ()=>setQty(id, parseInt(qinp.value)||0);
+  });
+}
+
+function changeQty(id, delta){
+  const cur = qtys[id] || 0;
+  setQty(id, Math.max(0, cur + delta));
+}
+function setQty(id, n){
+  if(n<=0) delete qtys[id]; else qtys[id] = n;
+  save();
+  renderCards();
+  renderStats();
+  updateBottom();
+}
+function sumQty(){
+  return Object.values(qtys).reduce((a,b)=>a+(+b||0), 0);
+}
+function sumTotal(){
+  let t = 0;
+  for(const id in qtys){
+    const m = materials.find(x=>x.id===id);
+    if(m) t += m.price * qtys[id];
+  }
+  return t;
+}
+function updateBottom(){
+  document.getElementById("selCount").textContent = sumQty();
+  document.getElementById("total").textContent = "¥" + fmt(sumTotal());
+}
+
+/* ============ 弹窗控制 ============ */
 function show(id){ document.getElementById(id).classList.add("show"); }
 function hide(id){ document.getElementById(id).classList.remove("show"); }
-function close(id){ hide(id); }
-function closeSidebar(){ document.getElementById("sidebar").classList.remove("open"); }
 
-async function runOCR(){
-  const files=[...document.getElementById("imgInput").files];
-  if(!files.length){ alert("请先选择图片"); return; }
-  const prog=document.getElementById("ocrProgress");
-  let allText="";
-  for(let i=0;i<files.length;i++){
-    prog.textContent=`正在识别第 ${i+1}/${files.length} 张…（首次识别需下载模型，请稍候）`;
-    try{
-      const {data:{text}} = await Tesseract.recognize(files[i], "chi_sim+eng", {
-        logger: m=>{ if(m.status==="recognizing text") prog.textContent=`第${i+1}张进度 ${Math.round(m.progress*100)}%`; }
-      });
-      allText += text + "\n";
-    }catch(err){ prog.textContent="识别出错："+err.message; }
+/* ============ 编辑/新增 ============ */
+function fillCatSelect(id){
+  const sel = document.getElementById(id);
+  sel.innerHTML = categories.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+}
+function openEdit(id){
+  editingId = id || null;
+  document.getElementById("editTitle").textContent = id ? "编辑材料" : "新增材料";
+  document.getElementById("editDelete").style.display = id ? "inline-flex" : "none";
+  editImageData = "";
+  const m = id ? materials.find(x=>x.id===id) : null;
+  document.getElementById("ed_name").value = m?.name || "";
+  document.getElementById("ed_model").value = m?.model || "";
+  document.getElementById("ed_spec").value = m?.spec || "";
+  document.getElementById("ed_price").value = m?.price || "";
+  document.getElementById("ed_unit").value = m?.unit || "";
+  document.getElementById("ed_sup").value = m?.supplier || "";
+  document.getElementById("ed_note").value = m?.note || "";
+  document.getElementById("ed_hot").checked = !!m?.hot;
+  fillCatSelect("ed_cat");
+  if(m) document.getElementById("ed_cat").value = m.category;
+  setEditImage(m?.image || "");
+  show("editModal");
+}
+function setEditImage(dataURL){
+  const img = document.getElementById("editImg");
+  const ph = document.getElementById("editImgPh");
+  if(dataURL){
+    img.src = dataURL; img.style.display="block"; ph.style.display="none";
+    editImageData = dataURL;
+  } else {
+    img.src=""; img.style.display="none"; ph.style.display="block";
+    editImageData = "";
   }
-  prog.textContent="识别完成，请检查并修正下方文字。";
-  const ta=document.getElementById("ocrText");
-  ta.value = (ta.value?ta.value+"\n":"") + allText.trim();
+}
+function saveEdit(){
+  const name = document.getElementById("ed_name").value.trim();
+  const price = parseFloat(document.getElementById("ed_price").value)||0;
+  if(!name){ alert("请填材料名称"); return; }
+  if(price<=0){ if(!confirm("单价为 0 或空，确定要保存吗？")) return; }
+  const data = {
+    name,
+    model: document.getElementById("ed_model").value.trim(),
+    spec: document.getElementById("ed_spec").value.trim(),
+    price,
+    unit: document.getElementById("ed_unit").value.trim(),
+    category: document.getElementById("ed_cat").value,
+    supplier: document.getElementById("ed_sup").value.trim(),
+    note: document.getElementById("ed_note").value.trim(),
+    hot: document.getElementById("ed_hot").checked,
+    image: editImageData
+  };
+  if(editingId){
+    const m = materials.find(x=>x.id===editingId);
+    Object.assign(m, data);
+  } else {
+    materials.unshift({id:uid(), ...data, createdAt:Date.now()});
+  }
+  save();
+  hide("editModal");
+  renderAll();
+}
+function delMaterial(id){
+  if(!confirm("确定删除这条材料？")) return;
+  materials = materials.filter(m=>m.id!==id);
+  delete qtys[id];
+  save();
+  renderAll();
 }
 
-/* ============ 云端同步 ============ */
-const LIB_KEY="mpa_lib_id_v1";
-let libId=localStorage.getItem(LIB_KEY)||"";
-let cloudTimer=null;
+/* ============ 批量录入 ============ */
+function openBulk(){
+  document.getElementById("bulkText").value = "";
+  document.getElementById("bulkImgName").textContent = "";
+  document.getElementById("bulkImg").value = "";
+  document.getElementById("bulkPending").checked = true;
+  show("bulkModal");
+}
+function saveBulk(){
+  const text = document.getElementById("bulkText").value;
+  const allPending = document.getElementById("bulkPending").checked;
+  const items = parseBulk(text, allPending);
+  if(!items.length){ alert("没解析到任何材料（每行需有数字价格）"); return; }
+  materials = items.concat(materials);
+  save();
+  hide("bulkModal");
+  renderAll();
+  alert(`成功导入 ${items.length} 条材料`);
+}
+
+/* ============ 筛选 ============ */
+function openFilter(){
+  document.getElementById("fl_min").value = filterState.min||"";
+  document.getElementById("fl_max").value = filterState.max||"";
+  const cs = document.getElementById("fl_cats");
+  cs.innerHTML = categories.map(c=>
+    `<label class="chk-row"><input type="checkbox" value="${esc(c)}" ${filterState.cats.includes(c)?"checked":""}>${esc(c)} (${countCat(c)})</label>`
+  ).join("");
+  const ss = document.getElementById("fl_sups");
+  const sups = allSuppliers();
+  if(!sups.length) ss.innerHTML = '<div class="hint">暂无供应商</div>';
+  else ss.innerHTML = sups.map(s=>
+    `<label class="chk-row"><input type="checkbox" value="${esc(s)}" ${filterState.sups.includes(s)?"checked":""}>${esc(s)}</label>`
+  ).join("");
+  show("filterModal");
+}
+function applyFilter(){
+  filterState.min = parseFloat(document.getElementById("fl_min").value)||0;
+  filterState.max = parseFloat(document.getElementById("fl_max").value)||0;
+  filterState.cats = [...document.querySelectorAll("#fl_cats input:checked")].map(i=>i.value);
+  filterState.sups = [...document.querySelectorAll("#fl_sups input:checked")].map(i=>i.value);
+  hide("filterModal");
+  renderCards();
+}
+function resetFilter(){
+  filterState = {min:0, max:0, cats:[], sups:[]};
+  openFilter();
+}
+
+/* ============ 设置：分类管理 / 导入导出 ============ */
+function openSettings(){
+  renderCatList();
+  show("setModal");
+}
+function renderCatList(){
+  const box = document.getElementById("catList");
+  box.innerHTML = categories.map((c,i)=>`
+    <div class="catrow">
+      <input value="${esc(c)}" data-idx="${i}">
+      <button class="mini-btn danger" data-del="${i}">✕</button>
+    </div>`).join("");
+  box.querySelectorAll('input[data-idx]').forEach(inp=>{
+    inp.onchange = ()=>{
+      const i = +inp.dataset.idx, old = categories[i], nw = inp.value.trim() || old;
+      // 同步改 materials 的 category
+      materials.forEach(m=>{ if(m.category===old) m.category = nw; });
+      categories[i] = nw;
+      save(); renderAll();
+    };
+  });
+  box.querySelectorAll('button[data-del]').forEach(btn=>{
+    btn.onclick = ()=>{
+      const i = +btn.dataset.del, c = categories[i];
+      if(c==="待分类"){ alert("待分类不能删"); return; }
+      if(materials.some(m=>m.category===c)){ alert(`分类「${c}」下还有材料，先把它们挪走或改成待分类`); return; }
+      categories.splice(i,1);
+      save(); renderAll(); renderCatList();
+    };
+  });
+}
+function addCategory(){
+  const inp = document.getElementById("newCatInput");
+  const n = inp.value.trim();
+  if(!n || categories.includes(n)){ alert("分类已存在或为空"); return; }
+  categories.push(n);
+  inp.value = "";
+  save(); renderAll(); renderCatList();
+}
+function exportAll(){
+  const blob = new Blob([JSON.stringify({materials, categories, qtys}, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `materials-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+function importFile(file){
+  const r = new FileReader();
+  r.onload = e=>{
+    try{
+      const d = JSON.parse(e.target.result);
+      if(Array.isArray(d.materials)){
+        if(!confirm(`将导入 ${d.materials.length} 条材料（会与现有数据合并），继续？`)) return;
+        const existing = new Set(materials.map(m=>m.id));
+        d.materials.forEach(m=>{ if(!existing.has(m.id)) materials.push(migrate(m)); });
+        if(Array.isArray(d.categories)) d.categories.forEach(c=>{ if(!categories.includes(c)) categories.push(c); });
+        if(d.qtys && typeof d.qtys==="object") Object.assign(qtys, d.qtys);
+        save(); renderAll();
+        alert("导入完成");
+      } else alert("文件格式不对");
+    }catch(err){ alert("解析失败："+err.message); }
+  };
+  r.readAsText(file);
+}
+
+/* ============ 分享 ============ */
+async function publishShare(isUpdate){
+  const payload = JSON.stringify({materials, categories, qtys});
+  if(!shareId){
+    const r = await fetch("/api/share", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({materials, categories, qtys})});
+    const d = await r.json();
+    shareId = d.id;
+  } else {
+    await fetch("/api/share/"+shareId, {method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({materials, categories, qtys})});
+  }
+  const url = location.origin + "/share/" + shareId;
+  document.getElementById("shareUrl").value = url;
+  show("shareModal");
+}
+function showShare(){
+  if(shareId){
+    document.getElementById("shareUrl").value = location.origin + "/share/" + shareId;
+    show("shareModal");
+  } else {
+    publishShare(false);
+  }
+}
+
+/* ============ 云同步 ============ */
+let cloudId = localStorage.getItem("mpa_cloud_id") || "";
+let autoSync = localStorage.getItem("mpa_autosync") !== "0";
+function renderCloudUI(){
+  document.getElementById("cloudIdView").value = cloudId || "(尚未创建)";
+  document.getElementById("autoSync").checked = autoSync;
+}
 function cloudMsg(t){ const e=document.getElementById("cloudMsg"); if(e) e.textContent=t||""; }
-function refreshCloudUI(){
-  const v=document.getElementById("cloudIdView"); if(!v) return;
-  if(libId){ v.value=libId; document.getElementById("cloudCreate").style.display="none";
-    document.getElementById("bindRow").style.display="none"; }
-  else { v.value="（未绑定）"; document.getElementById("cloudCreate").style.display="inline-block";
-    document.getElementById("bindRow").style.display="block"; }
+async function cloudCreate(){
+  const r = await fetch("/api/lib", {method:"POST", headers:{"Content-Type":"application/json"}, body:"{}"});
+  const d = await r.json();
+  cloudId = d.id;
+  localStorage.setItem("mpa_cloud_id", cloudId);
+  await cloudSave();
+  renderCloudUI();
+  cloudMsg("✓ 已创建库，库ID已复制到剪贴板（也显示在上方）");
 }
-document.getElementById("cloudBtn").onclick=()=>{ if(mode!=="owner")return; refreshCloudUI(); show("cloudModal"); };
-document.getElementById("cloudClose").onclick=()=>hide("cloudModal");
-document.getElementById("copyCloudId").onclick=()=>{ const i=document.getElementById("cloudIdView"); i.select();
-  document.execCommand("copy"); cloudMsg("库ID已复制，发给同事或存到另一台设备"); };
-document.getElementById("cloudCreate").onclick=async()=>{
-  try{ const res=await fetch("/api/lib",{method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({materials,categories})}); const d=await res.json(); libId=d.id;
-    localStorage.setItem(LIB_KEY,libId); refreshCloudUI(); cloudMsg("已创建云端库，库ID："+libId); }
-  catch(e){ cloudMsg("创建失败："+e.message); }
-};
-document.getElementById("bindBtn").onclick=async()=>{
-  const id=document.getElementById("bindInput").value.trim();
-  if(!id){ cloudMsg("请输入库ID"); return; }
-  try{ const res=await fetch("/api/lib/"+encodeURIComponent(id)); if(!res.ok) throw 0;
-    const d=await res.json(); libId=id; localStorage.setItem(LIB_KEY,libId);
-    materials=d.materials||[]; categories=d.categories||DEFAULT_CATS; save(); refreshCloudUI(); renderAll();
-    cloudMsg("已绑定并载入对方数据"); }
-  catch(e){ cloudMsg("绑定失败：库ID不存在或网络错误"); }
-};
-document.getElementById("cloudSave").onclick=async()=>{
-  if(!libId){ cloudMsg("请先创建或绑定云端库"); return; }
-  try{ await fetch("/api/lib/"+encodeURIComponent(libId),{method:"PUT",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({materials,categories})}); cloudMsg("已保存到云端 ✓ "+new Date().toLocaleTimeString()); }
-  catch(e){ cloudMsg("保存失败："+e.message); }
-};
-document.getElementById("cloudLoad").onclick=async()=>{
-  if(!libId){ cloudMsg("请先创建或绑定云端库"); return; }
-  try{ const res=await fetch("/api/lib/"+encodeURIComponent(libId)); if(!res.ok) throw 0;
-    const d=await res.json(); materials=d.materials||[]; categories=d.categories||DEFAULT_CATS; save(); renderAll();
-    cloudMsg("已从云端载入 ✓"); }
-  catch(e){ cloudMsg("载入失败"); }
-};
+async function cloudSave(){
+  if(!cloudId){ cloudMsg("请先创建或绑定库ID"); return; }
+  await fetch("/api/lib/"+cloudId, {method:"PUT", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({materials, categories, qtys})});
+  cloudMsg("✓ 已保存到云端  " + new Date().toLocaleTimeString());
+}
+async function cloudLoad(){
+  if(!cloudId){ cloudMsg("请先绑定库ID"); return; }
+  const r = await fetch("/api/lib/"+cloudId);
+  if(!r.ok){ cloudMsg("✗ 库ID不存在"); return; }
+  const d = await r.json();
+  materials = (d.materials||[]).map(migrate);
+  categories = Array.isArray(d.categories) && d.categories.length ? d.categories : DEFAULT_CATS;
+  qtys = d.qtys || {};
+  save();
+  renderAll();
+  cloudMsg("✓ 已从云端载入  " + new Date().toLocaleTimeString());
+  hide("cloudModal");
+}
+function bindCloud(){
+  const id = document.getElementById("bindInput").value.trim();
+  if(!id){ alert("请粘贴库ID"); return; }
+  cloudId = id;
+  localStorage.setItem("mpa_cloud_id", cloudId);
+  renderCloudUI();
+  cloudLoad();
+}
+let cloudTimer=null;
 function autoCloudSave(){
-  if(!libId || (document.getElementById("autoSync") && !document.getElementById("autoSync").checked)) return;
+  if(!autoSync || !cloudId) return;
   clearTimeout(cloudTimer);
-  cloudTimer=setTimeout(()=>{ fetch("/api/lib/"+encodeURIComponent(libId),{method:"PUT",
-    headers:{"Content-Type":"application/json"},body:JSON.stringify({materials,categories})}).catch(()=>{}); }, 1000);
+  cloudTimer = setTimeout(()=>{ cloudSave(); }, 1000);
 }
 
-/* ============ 工具 ============ */
-function fmt(n){ return (parseFloat(n)||0).toFixed(2); }
-function esc(s){ return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+/* ============ 主渲染 ============ */
+function renderAll(){
+  renderNav();
+  renderTabs();
+  renderCards();
+  renderStats();
+  updateBottom();
+  // 标题
+  const titleMap = {all:"商品", pending:"待分类", hot:"🔥 推荐"};
+  document.getElementById("pageTitle").textContent = titleMap[activeView] || activeView;
+}
+
+/* ============ 侧边栏（手机） ============ */
+function closeSidebar(){ document.getElementById("sidebar").classList.remove("open"); document.getElementById("sidebarMask").classList.remove("show"); }
+function openSidebar(){ document.getElementById("sidebar").classList.add("open"); document.getElementById("sidebarMask").classList.add("show"); }
+
+/* ============ 图片预览 ============ */
+function showImg(src){
+  document.getElementById("imgModalImg").src = src;
+  show("imgModal");
+}
+
+/* ============ 分享只读模式 ============ */
+(function detectShare(){
+  const m = location.pathname.match(/^\/share\/([a-zA-Z0-9_-]+)$/);
+  if(!m) return;
+  mode = "shared"; shareId = m[1];
+  fetch("/api/share/"+shareId).then(r=>r.json()).then(d=>{
+    shareData = d;
+    materials = (d.materials||[]).map(migrate);
+    categories = d.categories || DEFAULT_CATS;
+    qtys = {};
+    document.getElementById("pageTitle").textContent = "📋 分享材料";
+    document.getElementById("addBtn").style.display = "none";
+    document.getElementById("importBtn").style.display = "none";
+    document.getElementById("cloudBtn").style.display = "none";
+    document.getElementById("settingsBtn").style.display = "none";
+    document.getElementById("shareBtn").style.display = "none";
+    document.getElementById("shareBanner").innerHTML = '<div class="hint" style="background:var(--brand-soft);color:var(--brand);padding:5px 10px;border-radius:7px;font-weight:600">对方查看模式 · 不可编辑</div>';
+    renderAll();
+  }).catch(()=>{
+    document.getElementById("cardgrid").innerHTML = '<div class="empty"><div class="ico">⚠️</div><h3>链接无效或已失效</h3></div>';
+  });
+})();
 
 /* ============ 启动 ============ */
-async function init(){
-  if(mode==="shared"){
-    document.getElementById("pageTitle").textContent="材料价格（分享查看）";
-    document.getElementById("shareBanner").innerHTML='<span class="banner">🔗 这是分享查看模式 · 可浏览与勾选加总</span>';
-    document.getElementById("addBtn").style.display="none";
-    document.getElementById("importBtn").style.display="none";
-    document.getElementById("shareBtn").style.display="none";
-    document.getElementById("cloudBtn").style.display="none";
-    document.getElementById("toolbar").querySelector(".search").style.display="inline-block";
-    try{
-      const res=await fetch("/api/share/"+shareId); if(!res.ok) throw 0;
-      shareData=await res.json();
-      materials=shareData.materials||[]; categories=shareData.categories||DEFAULT_CATS;
-    }catch(e){ document.getElementById("tbody").innerHTML='<tr><td colspan="9" class="empty">链接已失效或不存在。</td></tr>'; return; }
-  } else {
-    fillCatSelect("f_cat");
+function init(){
+  // 顶栏
+  document.getElementById("addBtn").onclick = ()=>openEdit();
+  document.getElementById("importBtn").onclick = openBulk;
+  document.getElementById("shareBtn").onclick = showShare;
+  document.getElementById("cloudBtn").onclick = ()=>{ renderCloudUI(); show("cloudModal"); };
+  document.getElementById("settingsBtn").onclick = openSettings;
+  document.getElementById("menuBtn").onclick = openSidebar;
+  document.getElementById("sidebarMask").onclick = closeSidebar;
+
+  // 搜索
+  document.getElementById("search").oninput = e=>{ searchKw = e.target.value; renderCards(); };
+  // 排序
+  document.getElementById("sortBy").onchange = e=>{ sortBy = e.target.value; renderCards(); };
+  // 标签
+  document.querySelectorAll(".tab").forEach(t=>{
+    t.onclick = ()=>{ activeTab = t.dataset.tab; renderTabs(); renderCards(); };
+  });
+  // 筛选
+  document.getElementById("filterBtn").onclick = openFilter;
+  document.getElementById("fl_apply").onclick = applyFilter;
+  document.getElementById("fl_reset").onclick = resetFilter;
+  document.getElementById("fl_cancel").onclick = ()=>hide("filterModal");
+
+  // 编辑
+  document.getElementById("editCancel").onclick = ()=>hide("editModal");
+  document.getElementById("editSave").onclick = saveEdit;
+  document.getElementById("editDelete").onclick = ()=>{ delMaterial(editingId); hide("editModal"); };
+  document.getElementById("editImgBox").onclick = ()=>document.getElementById("editImgInput").click();
+  document.getElementById("editImgInput").onchange = e=>{
+    const f = e.target.files[0]; if(!f) return;
+    const r = new FileReader();
+    r.onload = ev => setEditImage(ev.target.result);
+    r.readAsDataURL(f);
+  };
+
+  // 批量
+  document.getElementById("bulkCancel").onclick = ()=>hide("bulkModal");
+  document.getElementById("bulkSave").onclick = saveBulk;
+  document.getElementById("bulkImg").onchange = e=>{
+    document.getElementById("bulkImgName").textContent = e.target.files[0]?.name || "";
+  };
+
+  // 设置
+  document.getElementById("setClose").onclick = ()=>hide("setModal");
+  document.getElementById("newCatBtn").onclick = addCategory;
+  document.getElementById("newCatInput").onkeypress = e=>{ if(e.key==="Enter") addCategory(); };
+  document.getElementById("setExport").onclick = exportAll;
+  document.getElementById("setImport").onclick = ()=>document.getElementById("setImportFile").click();
+  document.getElementById("setImportFile").onchange = e=>{ if(e.target.files[0]) importFile(e.target.files[0]); };
+
+  // 分享
+  document.getElementById("shareClose").onclick = ()=>hide("shareModal");
+  document.getElementById("shareUpdate").onclick = ()=>publishShare(true);
+  document.getElementById("copyLink").onclick = ()=>{
+    const u = document.getElementById("shareUrl").value;
+    navigator.clipboard.writeText(u).then(()=>{ document.getElementById("copyLink").textContent="已复制"; setTimeout(()=>document.getElementById("copyLink").textContent="复制", 1500); });
+  };
+
+  // 云
+  document.getElementById("cloudClose").onclick = ()=>hide("cloudModal");
+  document.getElementById("cloudCreate").onclick = cloudCreate;
+  document.getElementById("cloudSave").onclick = cloudSave;
+  document.getElementById("cloudLoad").onclick = cloudLoad;
+  document.getElementById("bindBtn").onclick = bindCloud;
+  document.getElementById("copyCloudId").onclick = ()=>{
+    if(cloudId){ navigator.clipboard.writeText(cloudId); document.getElementById("copyCloudId").textContent="已复制"; setTimeout(()=>document.getElementById("copyCloudId").textContent="复制库ID", 1500); }
+  };
+  document.getElementById("autoSync").onchange = e=>{ autoSync = e.target.checked; localStorage.setItem("mpa_autosync", autoSync?"1":"0"); };
+
+  // 底栏
+  document.getElementById("clearCart").onclick = ()=>{ qtys={}; save(); renderAll(); };
+  document.getElementById("exportBtn").onclick = exportAll;
+
+  // 图片预览
+  document.getElementById("imgModalClose").onclick = ()=>hide("imgModal");
+  document.getElementById("imgModal").onclick = e=>{ if(e.target.id==="imgModal") hide("imgModal"); };
+
+  // 同步按钮（分享模式下隐藏）
+  if(mode==="owner"){
+    fetch("/api/lib/me").catch(()=>{});  // warm up
   }
+
   renderAll();
 }
 init();
 </script>
 <script>
-// 注册 Service Worker（PWA 可安装 + 离线壳）。仅 http(s) 下生效，本地 file:// 打开不影响功能。
-if (location.protocol.startsWith("http") && "serviceWorker" in navigator) {
-  window.addEventListener("load", function () {
-    navigator.serviceWorker.register("sw.js").catch(function () {});
-  });
-}
-// 移动端点导航项后自动收起抽屉
-var _sb = document.getElementById("sidebar");
-document.getElementById("sidebar").addEventListener("click", function (e) {
-  if (e.target.closest(".nav")) _sb.classList.remove("open");
-});
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
 </script>
 </body>
 </html>
